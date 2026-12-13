@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -675,7 +676,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
             onDismissRequest = { confirmLeave = false },
             title = { Text("Leave without saving?") },
             text = { Text("Photos you took for this stop and didn't save will be discarded.") },
-            confirmButton = { TextButton(onClick = abandon) { Text("Leave") } },
+            confirmButton = { TextButton(onClick = { abandon() }) { Text("Leave") } },
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep editing") } },
         )
     }
