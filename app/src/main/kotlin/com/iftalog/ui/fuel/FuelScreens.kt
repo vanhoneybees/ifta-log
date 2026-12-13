@@ -54,12 +54,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
+import com.iftalog.core.ExtractedFuel
 import com.iftalog.core.FuelStop
 import com.iftalog.core.FuelType
 import com.iftalog.core.Jurisdictions
 import com.iftalog.core.Units
 import com.iftalog.core.Vehicle
 import com.iftalog.core.normalizeTime
+import com.iftalog.core.parseIsoDate
 import com.iftalog.core.parseUserDecimal
 import com.iftalog.core.pricePerGallon
 import com.iftalog.core.priorOdometerMiles
@@ -457,6 +459,24 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     }
     val delta = if (prior != null && odometerMiles != null && odometerMiles >= prior) odometerMiles - prior else null
 
+    fun applyExtracted(fields: ExtractedFuel) {
+        fields.gallons?.let { amount ->
+            gallonsText = formatEntryNumber(Units.fromGallons(amount, carrier.volumeUnit), 3)
+        }
+        fields.totalCost?.let { total -> totalText = formatEntryNumber(total, 2) }
+        fields.odometerMiles?.let { miles ->
+            odometerText = formatEntryNumber(Units.fromMiles(miles, carrier.distanceUnit), 1)
+        }
+        fields.jurisdiction?.takeIf { Jurisdictions.find(it) != null }?.let { jurisdiction = it }
+        fields.date?.takeIf { parseIsoDate(it) != null }?.let { date = it }
+        fields.time?.let { raw -> normalizeTime(raw)?.let { time = it } }
+        fields.sellerName?.let { seller = it }
+        fields.sellerStreet?.let { street = it }
+        fields.sellerCity?.let { city = it }
+        fields.sellerPostal?.let { postal = it }
+        fields.fuelType?.let { fuelTypeName = it.name }
+    }
+
     fun saveNow() {
         val gallons = parseUserDecimal(gallonsText)
         if (gallons == null) {
@@ -540,6 +560,17 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                     }
                 }
             }
+            FuelExtractSection(
+                pump = pump,
+                odometer = odometerPhoto,
+                receipt = receipt,
+                photoFile = vm::photoFile,
+                onApply = { fields ->
+                    applyExtracted(fields)
+                    error = ""
+                    mark()
+                },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1.2f)) { DateField("Date", date) { date = it; mark() } }
                 OutlinedTextField(

@@ -36,6 +36,7 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/{LICENSE,LICENSE.txt,NOTICE,NOTICE.txt,DEPENDENCIES,INDEX.LIST}"
         }
     }
 }
@@ -66,4 +67,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
+    // Bundled Latin text model. This artifact ships the model in the APK, so OCR
+    // does not download anything and does not use Play services.
+    implementation(libs.mlkit.text.recognition)
+    // On-device LLM. MediaPipe tasks-genai is maintenance-only; LiteRT-LM is the
+    // supported runtime. The weights are not a dependency: they are cached on device.
+    implementation(libs.litertlm.android)
 }
