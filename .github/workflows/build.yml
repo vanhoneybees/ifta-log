@@ -6,7 +6,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   assemble-debug:
@@ -43,3 +43,17 @@ jobs:
           name: app-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish debug APK release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: debug-latest
+          name: Latest debug APK
+          prerelease: true
+          make_latest: "false"
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          body: |
+            Debug APK from commit ${{ github.sha }} on `${{ github.ref_name }}`.
+            Built by workflow run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}.
+          files: app/build/outputs/apk/debug/app-debug.apk
