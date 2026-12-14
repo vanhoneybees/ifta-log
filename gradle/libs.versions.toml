@@ -12,7 +12,7 @@ coroutines = "1.10.2"
 coil = "2.7.0"
 junitPlatform = "1.12.2"
 mlkitText = "16.0.1"
-litertLm = "0.20.1"
+llamaAndroid = "0.1.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -33,7 +33,7 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
-litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertLm" }
+llama-android = { module = "dev.ffmpegkit-maintained:llama-android", version.ref = "llamaAndroid" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -21,14 +21,16 @@ data class AutofillDraft(
 /**
  * Reads the three fuel photos, asks the on-device model for JSON, and fills
  * any hole with the rule parser. The model is skipped when it is missing,
- * too slow, or not valid JSON.
+ * the phone cannot run it, it is too slow, or the reply is not valid JSON.
  */
 class FuelAssist(app: Application) {
     private val ocr = FuelOcr(app)
     private val store = FuelModelStore(app)
-    private val model = OnDeviceFuelModel(app)
+    private val model = OnDeviceFuelModel()
 
     fun modelReady(): Boolean = store.modelReady()
+
+    fun modelSupported(): Boolean = store.deviceSupportsModel()
 
     suspend fun installBundledModel() = store.installBundledModel()
 
@@ -62,6 +64,17 @@ class FuelAssist(app: Application) {
             return AutofillDraft(ExtractedFuel(), ocrText, "$why Type the fields from the photos.")
         }
         val rules = extractFuelByRules(pumpRead.text, odometerRead.text, receiptRead.text)
+        if (!store.deviceSupportsModel()) {
+            return AutofillDraft(
+                fields = rules,
+                ocrText = ocrText,
+                note = note(
+                    rules,
+                    modelMissing = false,
+                    problem = "This phone can't run the on-device model.",
+                ),
+            )
+        }
         val modelPath = store.modelFile()?.absolutePath
         if (modelPath == null) {
             return AutofillDraft(

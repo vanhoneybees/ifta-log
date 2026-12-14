@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -16,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.iftalog.IftaApp
 import com.iftalog.core.ExtractedFuel
 import com.iftalog.core.hasAnyField
+import com.iftalog.extract.FuelModelStore
 import com.iftalog.ui.components.SectionLabel
 import java.io.File
 import java.util.Locale
@@ -47,10 +50,20 @@ fun FuelExtractSection(
     var extracting by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var modelReady by remember { mutableStateOf(assist.modelReady()) }
+    val modelSupported = remember { assist.modelSupported() }
     var note by rememberSaveable { mutableStateOf("") }
     var ocrText by rememberSaveable { mutableStateOf("") }
-    var progress by remember { mutableStateOf("") }
+    var downloadedBytes by remember { mutableLongStateOf(0L) }
+    var downloadTotal by remember { mutableStateOf<Long?>(null) }
     val anyPhoto = pump.isNotBlank() || odometer.isNotBlank() || receipt.isNotBlank()
+    val totalBytes = downloadTotal
+    val progressLabel = when {
+        !downloading -> ""
+        totalBytes != null && totalBytes > 0L ->
+            "Downloaded ${megabytes(downloadedBytes)} of ${megabytes(totalBytes)}"
+        downloadedBytes > 0L -> "Downloaded ${megabytes(downloadedBytes)}"
+        else -> "Starting download…"
+    }
 
     LaunchedEffect(Unit) {
         assist.installBundledModel()
@@ -60,16 +73,19 @@ fun FuelExtractSection(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             downloading = true
-            note = try {
-                assist.importModel(uri)
-                "Model saved on this phone. Extraction stays offline."
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Throwable) {
-                error.message ?: "Couldn't copy that model file."
+            try {
+                note = try {
+                    assist.importModel(uri)
+                    "Model saved on this phone. Extraction stays offline."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    error.message ?: "Couldn't copy that model file."
+                }
+                modelReady = assist.modelReady()
+            } finally {
+                downloading = false
             }
-            modelReady = assist.modelReady()
-            downloading = false
         }
     }
 
@@ -114,7 +130,12 @@ fun FuelExtractSection(
             )
         }
         if (note.isNotBlank()) Text(note)
-        if (modelReady) {
+        if (!modelSupported) {
+            Text(
+                "This phone uses the text rules. The on-device model runs on 64-bit ARM phones.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (modelReady) {
             Text("On-device model is saved on this phone. Reading stays offline.")
             TextButton(
                 onClick = { picker.launch(arrayOf("*/*")) },
@@ -123,37 +144,47 @@ fun FuelExtractSection(
             ) { Text("Replace the model file") }
         } else {
             Text(
-                "No on-device model yet, so Extract uses the text rules. The model is Gemma 3 1B INT4, about 557 MB, and is not inside the app. A Gemma 3 270M .litertlm file works too if you already have one.",
+                "No on-device model yet, so Extract uses the text rules. Download Qwen2.5 0.5B Instruct (${FuelModelStore.SIZE_LABEL}) once. No account. After that, reading stays on this phone.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(
                 onClick = {
                     downloading = true
-                    progress = "Starting download…"
+                    downloadedBytes = 0L
+                    downloadTotal = null
                     scope.launch {
-                        note = try {
-                            assist.downloadModel { read, total ->
-                                progress = if (total != null && total > 0L) {
-                                    "Downloaded ${megabytes(read)} of ${megabytes(total)}"
-                                } else {
-                                    "Downloaded ${megabytes(read)}"
+                        try {
+                            note = try {
+                                assist.downloadModel { read, total ->
+                                    downloadedBytes = read
+                                    downloadTotal = total
                                 }
+                                "Model saved on this phone. Extraction stays offline."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Throwable) {
+                                error.message ?: "Couldn't download the model."
                             }
-                            "Model saved on this phone. Extraction stays offline."
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Throwable) {
-                            error.message ?: "Couldn't download the model."
+                            modelReady = assist.modelReady()
+                        } finally {
+                            downloading = false
                         }
-                        modelReady = assist.modelReady()
-                        downloading = false
-                        progress = ""
                     }
                 },
                 enabled = !extracting && !downloading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
-                Text(if (downloading && progress.isNotBlank()) progress else "Download on-device model")
+                Text(if (downloading && progressLabel.isNotBlank()) progressLabel else "Download on-device model")
+            }
+            if (downloading) {
+                if (totalBytes != null && totalBytes > 0L) {
+                    LinearProgressIndicator(
+                        progress = { (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
             }
             OutlinedButton(
                 onClick = { picker.launch(arrayOf("*/*")) },

@@ -34,6 +34,16 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // Uncompressed, page-aligned natives. Required so the llama.cpp
+            // libraries keep their 16 KB alignment.
+            useLegacyPackaging = false
+            // ML Kit and llama.cpp can each ship this runtime. One copy is enough.
+            pickFirsts += "lib/arm64-v8a/libc++_shared.so"
+            pickFirsts += "lib/armeabi-v7a/libc++_shared.so"
+            pickFirsts += "lib/x86_64/libc++_shared.so"
+            pickFirsts += "lib/x86/libc++_shared.so"
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/{LICENSE,LICENSE.txt,NOTICE,NOTICE.txt,DEPENDENCIES,INDEX.LIST}"
@@ -70,7 +80,7 @@ dependencies {
     // Bundled Latin text model. This artifact ships the model in the APK, so OCR
     // does not download anything and does not use Play services.
     implementation(libs.mlkit.text.recognition)
-    // On-device LLM. MediaPipe tasks-genai is maintenance-only; LiteRT-LM is the
-    // supported runtime. The weights are not a dependency: they are cached on device.
-    implementation(libs.litertlm.android)
+    // On-device LLM. llama.cpp (MIT) runs a GGUF file cached on device.
+    // The weights are not a dependency and are not downloaded by this artifact.
+    implementation(libs.llama.android)
 }
