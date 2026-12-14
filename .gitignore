@@ -9,4 +9,5 @@
 .cxx/
 *.apk
 *.aab
+*.keystore
 local.properties

@@ -53,6 +53,7 @@ fun FuelExtractSection(
     val modelSupported = remember { assist.modelSupported() }
     var note by rememberSaveable { mutableStateOf("") }
     var ocrText by rememberSaveable { mutableStateOf("") }
+    var showOcr by rememberSaveable { mutableStateOf(false) }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var downloadTotal by remember { mutableStateOf<Long?>(null) }
     val anyPhoto = pump.isNotBlank() || odometer.isNotBlank() || receipt.isNotBlank()
@@ -130,6 +131,25 @@ fun FuelExtractSection(
             )
         }
         if (note.isNotBlank()) Text(note)
+        if (ocrText.isNotBlank()) {
+            TextButton(
+                onClick = { showOcr = !showOcr },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(if (showOcr) "Hide text from the photos" else "Show text from the photos")
+            }
+            if (showOcr) {
+                Text(
+                    "This is what was read. Type any field the fill missed.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    ocrText,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         if (!modelSupported) {
             Text(
                 "This phone uses the text rules. The on-device model runs on 64-bit ARM phones.",
@@ -191,18 +211,6 @@ fun FuelExtractSection(
                 enabled = !extracting && !downloading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) { Text("Choose a model file on this device") }
-        }
-        if (ocrText.isNotBlank()) {
-            SectionLabel("Text from the photos")
-            Text(
-                "This is what was read. Type any field the fill missed.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                ocrText,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodyMedium,
-            )
         }
     }
 }

@@ -215,11 +215,16 @@ fun FuelDetailScreen(
             PhotoBlock("Odometer", stop.odometerPhoto, vm) { viewing = it to "Odometer" }
             PhotoBlock("Receipt", stop.receiptPhoto, vm) { viewing = it to "Receipt" }
         }
-        Text("${stop.sellerName} · ${stop.jurisdiction}", style = MaterialTheme.typography.headlineMedium)
-        Text(sellerLine(stop), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            listOf(stop.sellerName, stop.jurisdiction).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Fuel stop" },
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        if (listOf(stop.sellerStreet, stop.sellerCity, stop.sellerPostal).any { it.isNotBlank() }) {
+            Text(sellerLine(stop), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text("${formatIsoDate(stop.date)} at ${stop.time}")
         Text("Unit ${stop.unitNumber} · ${stop.fuelType.label}")
-        Text("Purchaser: ${stop.purchaserName}")
+        if (stop.purchaserName.isNotBlank()) Text("Purchaser: ${stop.purchaserName}")
         Text(
             formatVolume(stop.volumeGallons, carrier.volumeUnit, 3),
             fontFamily = FontFamily.Monospace,
@@ -326,6 +331,8 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     var hydrated by rememberSaveable { mutableStateOf(stopId == null) }
     var touched by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf("") }
+    var showEmptyFields by rememberSaveable { mutableStateOf(false) }
+    var pinnedFields by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmNoReceipt by remember { mutableStateOf(false) }
@@ -337,6 +344,9 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     var pendingPath by remember { mutableStateOf<String?>(null) }
 
     fun mark() { touched = true }
+    fun pin(key: String) { pinnedFields = pinField(pinnedFields, key) }
+    fun shown(key: String, value: String) =
+        showEmptyFields || value.isNotBlank() || key in fieldKeys(pinnedFields)
     fun pathOf(slot: PhotoSlot) = when (slot) {
         PhotoSlot.PUMP -> pump
         PhotoSlot.ODOMETER -> odometerPhoto
@@ -412,6 +422,17 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
             jurisdiction = profile.baseJurisdiction.ifBlank { history.firstOrNull()?.jurisdiction.orEmpty() }
         }
     }
+    LaunchedEffect(gallonsText, odometerText, totalText, jurisdiction, seller, street, city, postal, notes) {
+        if (gallonsText.isNotBlank()) pin("gallons")
+        if (odometerText.isNotBlank()) pin("odometer")
+        if (totalText.isNotBlank()) pin("total")
+        if (jurisdiction.isNotBlank()) pin("jurisdiction")
+        if (seller.isNotBlank()) pin("seller")
+        if (street.isNotBlank()) pin("street")
+        if (city.isNotBlank()) pin("city")
+        if (postal.isNotBlank()) pin("postal")
+        if (notes.isNotBlank()) pin("notes")
+    }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val slot = pendingSlot
@@ -480,6 +501,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     fun saveNow() {
         val gallons = parseUserDecimal(gallonsText)
         if (gallons == null) {
+            showEmptyFields = true
             error = "Enter the fuel amount from the pump."
             return
         }
@@ -571,6 +593,17 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                     mark()
                 },
             )
+            val showGallons = shown("gallons", gallonsText)
+            val showOdometer = shown("odometer", odometerText)
+            val showTotal = shown("total", totalText)
+            val showJurisdiction = shown("jurisdiction", jurisdiction)
+            val showSeller = shown("seller", seller)
+            val showStreet = shown("street", street)
+            val showCity = shown("city", city)
+            val showPostal = shown("postal", postal)
+            val showNotes = shown("notes", notes)
+            val anyBlank = listOf(gallonsText, odometerText, totalText, jurisdiction, seller, street, city, postal, notes)
+                .any { it.isBlank() }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1.2f)) { DateField("Date", date) { date = it; mark() } }
                 OutlinedTextField(
@@ -581,52 +614,88 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                     singleLine = true,
                 )
             }
-            SectionLabel("From the pump and the receipt")
-            OutlinedTextField(
-                value = gallonsText,
-                onValueChange = { gallonsText = it; mark() },
-                label = { Text(carrier.volumeUnit.plural.replaceFirstChar { it.uppercase() }) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
-            OutlinedTextField(
-                value = odometerText,
-                onValueChange = { odometerText = it; mark() },
-                label = { Text("Odometer (${carrier.distanceUnit.short})") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
-            if (prior != null) {
+            if (anyBlank) {
+                OutlinedButton(
+                    onClick = { showEmptyFields = !showEmptyFields },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) {
+                    Text(if (showEmptyFields) "Hide empty fields" else "Show empty fields")
+                }
+            }
+            if (showGallons || showOdometer || showTotal || showJurisdiction || showSeller || showStreet || showCity || showPostal) {
+                SectionLabel("From the pump and the receipt")
+            }
+            if (showGallons) {
+                OutlinedTextField(
+                    value = gallonsText,
+                    onValueChange = { gallonsText = it; pin("gallons"); mark() },
+                    label = { Text(carrier.volumeUnit.plural.replaceFirstChar { it.uppercase() }) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+            }
+            if (showOdometer) {
+                OutlinedTextField(
+                    value = odometerText,
+                    onValueChange = { odometerText = it; pin("odometer"); mark() },
+                    label = { Text("Odometer (${carrier.distanceUnit.short})") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+            }
+            if (showOdometer && prior != null) {
                 Text("Previous reading ${formatDistance(prior, carrier.distanceUnit)}.")
             }
             if (delta != null) {
                 Text("${formatDistance(delta, carrier.distanceUnit)} since that reading. Save, then split the miles by state.")
             }
-            OutlinedTextField(
-                value = totalText,
-                onValueChange = { totalText = it; mark() },
-                label = { Text("Total paid") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
-            OutlinedButton(onClick = { pickingJurisdiction = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(jurisdiction.ifBlank { "Where you fueled" }.let { code ->
-                    Jurisdictions.find(code)?.let { "${it.name} (${it.code})" } ?: code
-                })
+            if (showTotal) {
+                OutlinedTextField(
+                    value = totalText,
+                    onValueChange = { totalText = it; pin("total"); mark() },
+                    label = { Text("Total paid") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
             }
-            OutlinedTextField(seller, { seller = it; mark() }, label = { Text("Seller") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(street, { street = it; mark() }, label = { Text("Street") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(city, { city = it; mark() }, label = { Text("City") }, modifier = Modifier.weight(1f), singleLine = true)
-                OutlinedTextField(postal, { postal = it; mark() }, label = { Text("Postal") }, modifier = Modifier.weight(0.7f), singleLine = true)
+            if (showJurisdiction) {
+                OutlinedButton(onClick = { pickingJurisdiction = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(jurisdiction.ifBlank { "Where you fueled" }.let { code ->
+                        Jurisdictions.find(code)?.let { "${it.name} (${it.code})" } ?: code
+                    })
+                }
+            }
+            if (showSeller) {
+                OutlinedTextField(seller, { seller = it; pin("seller"); mark() }, label = { Text("Seller") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }
+            if (showStreet) {
+                OutlinedTextField(street, { street = it; pin("street"); mark() }, label = { Text("Street") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }
+            if (showCity || showPostal) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    if (showCity) {
+                        OutlinedTextField(city, { city = it; pin("city"); mark() }, label = { Text("City") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    if (showPostal) {
+                        OutlinedTextField(
+                            postal,
+                            { postal = it; pin("postal"); mark() },
+                            label = { Text("Postal") },
+                            modifier = Modifier.weight(if (showCity) 0.7f else 1f),
+                            singleLine = true,
+                        )
+                    }
+                }
             }
             SectionLabel("Fuel")
             Text("Don't log DEF. It is not an IFTA fuel.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowChips(fuelTypeName) { fuelTypeName = it; mark() }
-            OutlinedTextField(notes, { notes = it; mark() }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            if (showNotes) {
+                OutlinedTextField(notes, { notes = it; pin("notes"); mark() }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            }
             if (error.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
@@ -754,6 +823,11 @@ private fun VehicleChoice(vehicles: List<Vehicle>, onPick: (Vehicle) -> Unit, on
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )
 }
+
+private fun fieldKeys(raw: String) = raw.split(',').filter { it.isNotBlank() }.toSet()
+
+private fun pinField(raw: String, key: String): String =
+    if (key in fieldKeys(raw)) raw else if (raw.isBlank()) key else "$raw,$key"
 
 private fun paths(raw: String) = raw.split('\n').filter { it.isNotBlank() }.toSet()
 

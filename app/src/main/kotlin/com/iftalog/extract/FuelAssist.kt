@@ -143,7 +143,7 @@ class FuelAssist(app: Application) {
         val tail = if (fields.hasAnyField()) {
             " Check every field before you save."
         } else {
-            " No fuel fields were found. The text is below so you can type them."
+            " No fuel fields were found. Show the text from the photos if you need to type them."
         }
         return lead + priceSentence(fields) + tail
     }

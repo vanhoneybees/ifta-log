@@ -14,8 +14,21 @@ android {
         applicationId = "com.iftalog"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            // One shared debug key so an update replaces the installed app and keeps its downloaded model.
+            val store = file("debug.keystore")
+            if (store.isFile) {
+                storeFile = store
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
