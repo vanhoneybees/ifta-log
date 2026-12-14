@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * On-device weights are not shipped in the APK. The file is Qwen2.5-0.5B-Instruct
- * at Q4_K_M (`qwen2.5-0.5b-instruct-q4_k_m.gguf`, about 490 MB, Apache 2.0).
+ * at Q4_K_M (`qwen2.5-0.5b-instruct-q4_k_m.gguf`, about 400 MB, Apache 2.0).
  * llama.cpp loads that GGUF from a filesystem path.
  *
  * Resolution order:
@@ -22,9 +22,9 @@ import kotlinx.coroutines.withContext
  * 2. `assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf`, copied into the cache if a build put it there.
  * 3. One download from [DOWNLOAD_URL], or a `.gguf` file the user picks.
  *
- * [DOWNLOAD_URL] is a direct HTTPS link on a host you control. A GitHub Release
- * asset is enough. The request sends no token and does not ask for an account.
- * After the file is in the cache, extraction does not use the network.
+ * [DOWNLOAD_URL] is a public Hugging Face file link. The request sends no token
+ * and does not ask for an account. After the file is in the cache, extraction
+ * does not use the network.
  *
  * A phone that already saved the old Gemma weights drops that file. This runtime
  * cannot read it.
@@ -182,13 +182,13 @@ class FuelModelStore(private val context: Context) {
         const val ASSET_PATH = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 
         /**
-         * Direct file URL. Publish [FILE_NAME] as a GitHub Release asset on the
-         * tag `models`, or replace this with another HTTPS URL you control.
+         * Public Qwen2.5-0.5B-Instruct Q4_K_M GGUF. No account. A successful
+         * download is cached under [FILE_NAME] and is not fetched again.
          */
         const val DOWNLOAD_URL =
-            "https://github.com/vanhoneybees/ifta-log/releases/download/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+            "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
         const val MIN_BYTES = 300L * 1024L * 1024L
-        const val SIZE_LABEL = "about 490 MB"
+        const val SIZE_LABEL = "about 400 MB"
 
         fun isGgufModel(file: File): Boolean {
             if (!file.isFile || file.length() < MIN_BYTES) return false

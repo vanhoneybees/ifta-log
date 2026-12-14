@@ -17,9 +17,9 @@ On the fuel screen, **Extract & Autofill** reads the three photos on the device 
 Reading is two steps, both on the phone:
 
 1. ML Kit text recognition, bundled in the app (`com.google.mlkit:text-recognition`). It does not download a model and it does not use a cloud API.
-2. A small on-device model, Qwen2.5-0.5B-Instruct at Q4_K_M (`qwen2.5-0.5b-instruct-q4_k_m.gguf`, about 490 MB, Apache 2.0), run with llama.cpp. The model returns JSON for gallons, price per gallon, total, odometer, state, date, time, seller, and fuel type. If the model is missing, too slow, or the reply is not usable JSON, the same fields are filled from the text with rules.
+2. A small on-device model, Qwen2.5-0.5B-Instruct at Q4_K_M (`qwen2.5-0.5b-instruct-q4_k_m.gguf`, about 400 MB, Apache 2.0), run with llama.cpp. The model returns JSON for gallons, price per gallon, total, odometer, state, date, time, seller, and fuel type. If the model is missing, too slow, or the reply is not usable JSON, the same fields are filled from the text with rules.
 
-The model is not inside the APK. About 490 MB is too large to ship, and llama.cpp needs a file path. The app downloads the file itself from a direct HTTPS address. There is no account and no sign-in. On first use you can:
+The model is not inside the APK. About 400 MB is too large to ship, and llama.cpp needs a file path. The app downloads the file itself from a direct HTTPS address. There is no account and no sign-in. On first use you can:
 
 - tap **Download on-device model** and watch the progress bar, or
 - tap **Choose a model file on this device** and pick a `.gguf` file you already have. The download expects `qwen2.5-0.5b-instruct-q4_k_m.gguf`.
@@ -28,11 +28,11 @@ The runtime library is arm64-v8a. On any other device, Extract keeps using the t
 
 The chosen file is cached in the app's private storage. After that, extraction does not use the network. A developer build can also drop the same file at `app/src/main/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf`; the app copies it into the cache on the fuel screen. That asset is not part of this project.
 
-The download URL is `FuelModelStore.DOWNLOAD_URL`. It points at a GitHub Release asset on this repository:
+The download URL is `FuelModelStore.DOWNLOAD_URL`:
 
-`https://github.com/vanhoneybees/ifta-log/releases/download/models/qwen2.5-0.5b-instruct-q4_k_m.gguf`
+`https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`
 
-Publish that file as a release asset named `qwen2.5-0.5b-instruct-q4_k_m.gguf` on the tag `models`. The weights are the Qwen team's Q4_K_M GGUF of Qwen2.5-0.5B-Instruct (Apache 2.0). To host the file somewhere else, change `DOWNLOAD_URL` to that direct HTTPS link. The app does not contact Hugging Face.
+That file is a public Q4_K_M GGUF of Qwen2.5-0.5B-Instruct (Apache 2.0). The link does not ask for an account. The app downloads it only when you tap the button, shows progress, and keeps the file in private storage. After that, extraction does not use the network.
 
 A trip is the distance record: origin, destination, route, beginning and ending odometer, and miles in each state or province. Miles can be marked non-taxable. From a saved fuel stop you can start a trip already filled with the miles since the previous reading.
 
