@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.util.Locale
 
 enum class FuelType(val label: String) {
-    SPECIAL_DIESEL("Special diesel"),
+    SPECIAL_DIESEL("Diesel"),
     GASOLINE("Gasoline"),
     BIODIESEL("Biodiesel"),
     PROPANE("Propane (LPG)"),
