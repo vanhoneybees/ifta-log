@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.iftalog.IftaApp
 import com.iftalog.core.ExtractedFuel
+import com.iftalog.core.OdometerCandidate
 import com.iftalog.core.hasAnyField
 import com.iftalog.extract.FuelModelStore
 import com.iftalog.ui.components.SectionLabel
@@ -43,7 +44,7 @@ fun FuelExtractSection(
     odometer: String,
     receipt: String,
     photoFile: (String) -> File,
-    onApply: (ExtractedFuel) -> Unit,
+    onApply: (ExtractedFuel, List<OdometerCandidate>) -> Unit,
 ) {
     val assist = (LocalContext.current.applicationContext as IftaApp).fuelAssist
     val scope = rememberCoroutineScope()
@@ -109,7 +110,7 @@ fun FuelExtractSection(
                         )
                         ocrText = draft.ocrText
                         note = draft.note
-                        if (draft.fields.hasAnyField()) onApply(draft.fields)
+                        if (draft.fields.hasAnyField()) onApply(draft.fields, draft.odometerChoices)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Throwable) {

@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.iftalog.core.ExtractedFuel
 import com.iftalog.core.FuelStop
+import com.iftalog.core.OdometerCandidate
 import com.iftalog.core.FuelType
 import com.iftalog.core.Jurisdictions
 import com.iftalog.core.Units
@@ -63,6 +64,7 @@ import com.iftalog.core.Vehicle
 import com.iftalog.core.normalizeTime
 import com.iftalog.core.parseIsoDate
 import com.iftalog.core.parseUserDecimal
+import com.iftalog.core.plainDecimal
 import com.iftalog.core.pricePerGallon
 import com.iftalog.core.priorOdometerMiles
 import com.iftalog.core.sellerLine
@@ -336,6 +338,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmNoReceipt by remember { mutableStateOf(false) }
+    var odometerChoices by remember { mutableStateOf<List<OdometerCandidate>>(emptyList()) }
     var pickingJurisdiction by remember { mutableStateOf(false) }
     var pickingVehicle by remember { mutableStateOf(false) }
     var photoMenu by remember { mutableStateOf<PhotoSlot?>(null) }
@@ -587,10 +590,11 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                 odometer = odometerPhoto,
                 receipt = receipt,
                 photoFile = vm::photoFile,
-                onApply = { fields ->
+                onApply = { fields, choices ->
                     applyExtracted(fields)
                     error = ""
                     mark()
+                    odometerChoices = choices
                 },
             )
             val showGallons = shown("gallons", gallonsText)
@@ -778,6 +782,38 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
             text = { Text("Photos you took for this stop and didn't save will be discarded.") },
             confirmButton = { TextButton(onClick = { abandon() }) { Text("Leave") } },
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep editing") } },
+        )
+    }
+    if (odometerChoices.size >= 2) {
+        AlertDialog(
+            onDismissRequest = { odometerChoices = emptyList() },
+            title = { Text("Which number is the odometer?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("More than one reading is on this photo. The larger number is filled in. Tap the odometer.")
+                    odometerChoices.forEach { candidate ->
+                        val number = plainDecimal(candidate.printed, 1)
+                        val label = if (candidate.kilometers) "$number km" else number
+                        TextButton(
+                            onClick = {
+                                odometerText = formatEntryNumber(
+                                    Units.fromMiles(candidate.miles, carrier.distanceUnit),
+                                    1,
+                                )
+                                pin("odometer")
+                                mark()
+                                odometerChoices = emptyList()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text(label, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { odometerChoices = emptyList() }) { Text("Keep the larger number") }
+            },
         )
     }
 }

@@ -75,7 +75,7 @@ Extract this fuel stop as one JSON object and no other text.
 Use null when a value is not written in the text. Do not invent values.
 gallons is US gallons. If the slip says liters, convert to US gallons.
 pricePerGallon is dollars per US gallon. totalCost is the fuel total in dollars.
-odometer is the vehicle reading as printed. odometerUnit is "mi" or "km".
+odometer is the vehicle's main reading as printed, not a trip meter. When the odometer text shows more than one large number, odometer is the larger number. odometerUnit is "mi" or "km".
 jurisdiction is a two-letter US state or Canadian province code.
 date is YYYY-MM-DD. time is HH:MM in 24-hour form.
 fuelType is one of SPECIAL_DIESEL, GASOLINE, BIODIESEL, PROPANE, CNG, LNG, ETHANOL, METHANOL, OTHER, or null.
@@ -121,7 +121,7 @@ fun extractFuelByRules(pumpText: String, odometerText: String, receiptText: Stri
         gallons = gallons,
         pricePerGallon = price,
         totalCost = total,
-        odometerMiles = readOdometer(odometer) ?: readOdometer(labeledSlice(receipt, ODO_LABEL)),
+        odometerMiles = readOdometerPreferringLarger(odometer) ?: readOdometer(labeledSlice(receipt, ODO_LABEL)),
         jurisdiction = place.code,
         date = readDate(receipt) ?: readDate(pump),
         time = readTime(receipt) ?: readTime(pump),
@@ -156,6 +156,79 @@ fun parseFuelModelJson(raw: String): ExtractedFuel? {
         sellerPostal = clipField(stringValue(values["sellerPostal"]))?.uppercase(Locale.US),
         fuelType = fuelTypeFromToken(stringValue(values["fuelType"])),
     ).withDerivedAmounts()
+}
+
+/**
+ * One reading from an odometer photo that could be the main odometer.
+ * [printed] is the number on the gauge. [miles] is the stored unit.
+ * [kilometers] is true when the photo gives that reading in kilometers.
+ */
+data class OdometerCandidate(
+    val printed: Double,
+    val miles: Double,
+    val kilometers: Boolean,
+)
+
+/** Fields after the larger odometer reading is applied, plus the choices to confirm. */
+data class OdometerResolution(
+    val fields: ExtractedFuel,
+    val candidates: List<OdometerCandidate>,
+)
+
+/**
+ * Large readings in [text], largest first.
+ * A reading counts when it is from 1,000 to 2,000,000 and is not a year from 1900 through 2099.
+ * A shorter trip meter stays out of this list. A single smaller odometer still uses the rule parser.
+ */
+fun odometerCandidates(text: String): List<OdometerCandidate> {
+    if (text.isBlank()) return emptyList()
+    val kilometers = KM_LABEL.containsMatchIn(text) && !MI_LABEL.containsMatchIn(text)
+    return numbersIn(text)
+        .filter { it in 100.0..2_000_000.0 && it !in 1900.0..2099.0 && it >= 1_000.0 }
+        .map { roundPlaces(it, 1) }
+        .distinct()
+        .sortedDescending()
+        .map { printed ->
+            val rawMiles = if (kilometers) Units.toMiles(printed, DistanceUnit.KILOMETERS) else printed
+            OdometerCandidate(
+                printed = printed,
+                miles = roundPlaces(rawMiles, 1),
+                kilometers = kilometers,
+            )
+        }
+        .filter { it.miles in 0.0..2_000_000.0 }
+}
+
+/**
+ * When [odometerText] has two or more large readings, the odometer becomes the larger one
+ * and those readings are returned for the driver to confirm.
+ * A smaller number printed on the same photo, such as a trip meter, yields to the one large reading.
+ * A reading the photo does not show is left alone. Every other field stays as it is.
+ */
+fun ExtractedFuel.withLargerOdometer(odometerText: String): OdometerResolution {
+    val found = odometerCandidates(odometerText)
+    val miles = preferredOdometerMiles(odometerText, odometerMiles)
+    val resolved = if (miles == odometerMiles) this else copy(odometerMiles = miles)
+    return OdometerResolution(resolved, if (found.size >= 2) found else emptyList())
+}
+
+private fun preferredOdometerMiles(text: String, current: Double?): Double? {
+    val found = odometerCandidates(text)
+    if (found.isEmpty()) return current
+    val best = found.first().miles
+    if (found.size >= 2) return best
+    if (current != null && current < best - 0.05 && odometerTextContainsReading(text, current)) return best
+    return current
+}
+
+private fun odometerTextContainsReading(text: String, miles: Double): Boolean {
+    if (text.isBlank()) return false
+    val kilometers = KM_LABEL.containsMatchIn(text) && !MI_LABEL.containsMatchIn(text)
+    return numbersIn(text).any { printed ->
+        if (printed !in 1.0..2_000_000.0) return@any false
+        val asMiles = if (kilometers) Units.toMiles(printed, DistanceUnit.KILOMETERS) else printed
+        kotlin.math.abs(asMiles - miles) <= 0.6 || kotlin.math.abs(printed - miles) <= 0.6
+    }
 }
 
 private data class Place(val code: String?, val city: String?, val postal: String?)
@@ -288,6 +361,10 @@ private fun lastMoney(text: String, label: Regex, range: ClosedFloatingPointRang
     }
     return found.lastOrNull() ?: labeledAmounts(text, label, range, TOTAL_REJECT).lastOrNull()
 }
+
+/** Uses the larger reading when the odometer photo has two or more large numbers. */
+private fun readOdometerPreferringLarger(text: String): Double? =
+    preferredOdometerMiles(text, readOdometer(text))
 
 private fun readOdometer(text: String): Double? {
     if (text.isBlank()) return null
