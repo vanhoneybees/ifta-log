@@ -42,7 +42,7 @@ class OnDeviceFuelModel {
                 }
             } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
                 releaseModel()
-                throw ModelRunException("The on-device model took too long.", timeout)
+                throw ModelRunException("The reader took too long.", timeout)
             } catch (cancelled: CancellationException) {
                 releaseModel()
                 throw cancelled
@@ -50,7 +50,7 @@ class OnDeviceFuelModel {
                 throw failure
             } catch (error: Throwable) {
                 releaseModel()
-                throw ModelRunException(error.message ?: "The on-device model couldn't run.", error)
+                throw ModelRunException(error.message ?: "The reader couldn't run.", error)
             }
         }
     }

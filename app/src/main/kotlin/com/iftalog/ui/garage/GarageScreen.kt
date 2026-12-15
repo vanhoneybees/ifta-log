@@ -27,6 +27,7 @@ import com.iftalog.core.Vehicle
 import com.iftalog.ui.LogbookViewModel
 import com.iftalog.ui.components.FormColumn
 import com.iftalog.ui.components.LoadingBox
+import com.iftalog.ui.components.rememberDismissKeyboard
 import java.util.UUID
 
 @Composable
@@ -39,9 +40,9 @@ fun GarageScreen(vm: LogbookViewModel) {
         return
     }
     FormColumn {
-        Text("Each fuel stop keeps the unit number it was saved with.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("The unit number is saved with each fuel stop.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (vehicles.isEmpty()) {
-            Text("Add the power unit you fuel. The unit number is part of the IFTA record.")
+            Text("Add the truck you fuel.")
         }
         vehicles.forEach { vehicle ->
             Column(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalArrangement = Arrangement.Center) {
@@ -88,6 +89,7 @@ private fun VehicleDialog(initial: Vehicle?, onDismiss: () -> Unit, onSave: (Veh
     var fleet by remember { mutableStateOf(initial?.fleetNumber.orEmpty()) }
     var fuelName by remember { mutableStateOf((initial?.fuelType ?: FuelType.SPECIAL_DIESEL).name) }
     var error by remember { mutableStateOf("") }
+    val dismissKeyboard = rememberDismissKeyboard()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Add a truck" else "Edit unit ${initial.unitNumber}") },
@@ -97,7 +99,7 @@ private fun VehicleDialog(initial: Vehicle?, onDismiss: () -> Unit, onSave: (Veh
                 OutlinedTextField(plate, { plate = it }, label = { Text("Plate") }, singleLine = true)
                 OutlinedTextField(vin, { vin = it }, label = { Text("VIN") }, singleLine = true)
                 OutlinedTextField(fleet, { fleet = it }, label = { Text("Fleet number") }, singleLine = true)
-                Text("Fuel this unit usually burns")
+                Text("Usual fuel")
                 FuelType.entries.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { type ->
@@ -116,6 +118,7 @@ private fun VehicleDialog(initial: Vehicle?, onDismiss: () -> Unit, onSave: (Veh
         },
         confirmButton = {
             TextButton(onClick = {
+                dismissKeyboard()
                 if (unit.isBlank()) {
                     error = "Enter a unit number."
                     return@TextButton

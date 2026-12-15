@@ -63,13 +63,13 @@ class FuelAssist(app: Application) {
         }.trimEnd().take(12_000)
         val problems = listOfNotNull(pumpRead.problem, odometerRead.problem, receiptRead.problem)
         if (pumpRead.text.isBlank() && odometerRead.text.isBlank() && receiptRead.text.isBlank()) {
-            val why = problems.joinToString(" ").ifBlank { "No text could be read from the photos." }
-            return AutofillDraft(ExtractedFuel(), ocrText, "$why Type the fields from the photos.")
+            val why = problems.joinToString(" ").ifBlank { "Couldn't read these photos." }
+            return AutofillDraft(ExtractedFuel(), ocrText, "$why Enter this stop yourself.")
         }
         val rules = extractFuelByRules(pumpRead.text, odometerRead.text, receiptRead.text)
         if (!store.deviceSupportsModel()) {
             return draft(rules, ocrText, odometerRead.text) {
-                note(rules, modelMissing = false, problem = "This phone can't run the on-device model.")
+                note(rules, modelMissing = false, problem = "This phone can't use the offline reader.")
             }
         }
         val modelPath = store.modelFile()?.absolutePath
@@ -88,7 +88,7 @@ class FuelAssist(app: Application) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            failure = error.message ?: "The on-device model failed."
+            failure = error.message ?: "The reader failed."
             null
         }
         if (parsed == null || !parsed.hasAnyField()) {
@@ -96,7 +96,7 @@ class FuelAssist(app: Application) {
                 note(
                     rules,
                     modelMissing = false,
-                    problem = failure ?: "The on-device model didn't return usable fields.",
+                    problem = failure ?: "The reader didn't find the fields.",
                 )
             }
         }
@@ -104,9 +104,9 @@ class FuelAssist(app: Application) {
         return draft(merged, ocrText, odometerRead.text) { resolved ->
             val mixed = resolved != parsed
             if (mixed) {
-                "Filled by the on-device model. Gaps were filled from the text.${priceSentence(resolved)} Check every field before you save."
+                "Filled. A few gaps came from the photo text.${priceSentence(resolved)} Check it before you save."
             } else {
-                "Filled by the on-device model.${priceSentence(resolved)} Check every field before you save."
+                "Filled.${priceSentence(resolved)} Check it before you save."
             }
         }
     }
@@ -122,7 +122,7 @@ class FuelAssist(app: Application) {
         val full = if (resolution.candidates.isEmpty()) {
             note
         } else {
-            "$note More than one reading was on the odometer. Choose the main odometer."
+            "$note More than one odometer number. Pick the main one."
         }
         return AutofillDraft(
             fields = resolution.fields,
@@ -148,21 +148,21 @@ class FuelAssist(app: Application) {
 
     private fun note(fields: ExtractedFuel, modelMissing: Boolean, problem: String?): String {
         val lead = when {
-            modelMissing -> "Filled from the text. The on-device model is not on this phone yet."
-            problem != null -> "Filled from the text. $problem"
-            else -> "Filled from the text."
+            modelMissing -> "Filled from the photo text."
+            problem != null -> "Filled from the photo text. $problem"
+            else -> "Filled from the photo text."
         }
         val tail = if (fields.hasAnyField()) {
-            " Check every field before you save."
+            " Check it before you save."
         } else {
-            " No fuel fields were found. Show the text from the photos if you need to type them."
+            " No fuel info found. Check the photo text, then fill what's missing."
         }
         return lead + priceSentence(fields) + tail
     }
 
     private fun priceSentence(fields: ExtractedFuel): String {
         val price = fields.pricePerGallon ?: return ""
-        return " Price per gallon read as ${plainDecimal(price, 3)}."
+        return " Price ${plainDecimal(price, 3)} per gallon."
     }
 
     private data class PhotoRead(val text: String, val problem: String?)

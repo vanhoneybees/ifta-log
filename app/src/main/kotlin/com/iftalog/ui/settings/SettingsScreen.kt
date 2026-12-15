@@ -32,6 +32,7 @@ import com.iftalog.ui.components.FormColumn
 import com.iftalog.ui.components.JurisdictionDialog
 import com.iftalog.ui.components.LoadingBox
 import com.iftalog.ui.components.SectionLabel
+import com.iftalog.ui.components.rememberDismissKeyboard
 import com.iftalog.ui.shareUri
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +46,7 @@ fun SettingsScreen(vm: LogbookViewModel) {
     var volume by remember { mutableStateOf<VolumeUnit?>(null) }
     var picking by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
+    val dismissKeyboard = rememberDismissKeyboard()
     val context = LocalContext.current
     val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pendingImport = uri
@@ -62,11 +64,11 @@ fun SettingsScreen(vm: LogbookViewModel) {
     fun draft() = Carrier(shownName.trim(), shownLicense.trim(), shownBase, shownDistance, shownVolume)
 
     FormColumn {
-        Text("These records stay on this phone. Nothing is uploaded.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Saved on this phone. Nothing is uploaded.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = shownName,
             onValueChange = { name = it },
-            label = { Text("Purchaser / carrier name") },
+            label = { Text("Carrier name") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -79,13 +81,13 @@ fun SettingsScreen(vm: LogbookViewModel) {
         )
         OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(
-                shownBase.ifBlank { "Base jurisdiction" }.let { code ->
+                shownBase.ifBlank { "Base state" }.let { code ->
                     Jurisdictions.find(code)?.let { "${it.name} (${it.code})" } ?: code
                 },
             )
         }
-        SectionLabel("What you type at the pump")
-        Text("The quarter worksheet still uses miles and US gallons.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionLabel("Units")
+        Text("Used on fuel stops and trips. Quarter totals stay in miles and gallons.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             FilterChip(shownDistance == DistanceUnit.MILES, { distance = DistanceUnit.MILES }, { Text("Miles") })
             FilterChip(shownDistance == DistanceUnit.KILOMETERS, { distance = DistanceUnit.KILOMETERS }, { Text("Kilometers") })
@@ -94,11 +96,17 @@ fun SettingsScreen(vm: LogbookViewModel) {
             FilterChip(shownVolume == VolumeUnit.GALLONS, { volume = VolumeUnit.GALLONS }, { Text("Gallons") })
             FilterChip(shownVolume == VolumeUnit.LITERS, { volume = VolumeUnit.LITERS }, { Text("Liters") })
         }
-        Button(onClick = { vm.saveCarrier(draft()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Button(
+            onClick = {
+                dismissKeyboard()
+                vm.saveCarrier(draft())
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) {
             Text("Save settings")
         }
         SectionLabel("Backup")
-        Text("A backup is a zip of the logbook and the photos. Keep copies for four years. Importing replaces everything on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("A zip of your log and photos. Import replaces everything on this phone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(
             onClick = {
                 vm.exportBackup { uri -> shareUri(context, uri, "application/zip", "IFTA Log backup") }
@@ -110,9 +118,9 @@ fun SettingsScreen(vm: LogbookViewModel) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text("Import backup") }
         SectionLabel("About")
-        Text("IFTA Log stores fuel purchases and distance records for the International Fuel Tax Agreement. Photograph the pump, the odometer, and the receipt. Enter the miles you drove in each state on a trip. The quarter screen rounds miles and gallons the way the return does.")
-        Text("Tax rates change every quarter. Enter them from the IFTA rate sheet. This app does not file your return and is not affiliated with IFTA, Inc.")
-        Text("Keep the records for four years from the due date or the filing date, whichever is later. The app does not delete them for you. Diesel exhaust fluid is not a fuel on the return.")
+        Text("Photos fill a fuel stop. You enter miles by state. Quarter totals round like the IFTA return.")
+        Text("Enter tax rates from the IFTA sheet each quarter. This app doesn't file your return.")
+        Text("Your log stays on this phone. Keep it for four years. Don't log DEF.")
     }
     if (picking) {
         JurisdictionDialog(
@@ -125,7 +133,7 @@ fun SettingsScreen(vm: LogbookViewModel) {
         AlertDialog(
             onDismissRequest = { pendingImport = null },
             title = { Text("Replace this logbook?") },
-            text = { Text("Importing replaces the trucks, fuel stops, trips, rates, and photos stored on this device.") },
+            text = { Text("This replaces the trucks, fuel, trips, rates, and photos on this phone.") },
             confirmButton = {
                 TextButton(onClick = {
                     vm.importBackup(uri)

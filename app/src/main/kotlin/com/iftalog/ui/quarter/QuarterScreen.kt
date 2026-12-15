@@ -115,42 +115,42 @@ fun QuarterScreen(vm: LogbookViewModel) {
             }
         }
         Text(
-            "Entered ${plainDecimal(sheet.exactMiles, 1)} mi and ${plainDecimal(sheet.exactGallons, 3)} gal. The return uses miles and gallons rounded per jurisdiction.",
+            "${plainDecimal(sheet.exactMiles, 1)} mi and ${plainDecimal(sheet.exactGallons, 3)} gal before rounding. The return rounds by state.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (sheet.mpg == null && sheet.fuelStopCount == 0 && sheet.tripCount == 0) {
-            Text("Log fuel and add trips with miles by state. This worksheet fills in from those records.")
+            Text("Log fuel and a trip with miles by state.")
         } else if (sheet.mpg == null && sheet.totalMiles == 0L && sheet.totalGallons > 0L) {
-            Text("Fuel is logged. Add a trip with miles in each state before taxable gallons can be calculated. Nothing here is a credit yet.")
+            Text("Add miles by state before tax can be figured.")
         } else if (sheet.mpg == null && sheet.totalGallons == 0L && sheet.totalMiles > 0L) {
-            Text("Miles are logged. Add the fuel you bought this quarter to compute miles per gallon.")
+            Text("Add this quarter's fuel to get mpg.")
         }
         if (sheet.stopsMissingReceipt > 0) {
             Text(
-                "${sheet.stopsMissingReceipt} stop(s) have no receipt photo. Those gallons stay in total fuel and are not tax-paid.",
+                "${sheet.stopsMissingReceipt} ${if (sheet.stopsMissingReceipt == 1) "stop has" else "stops have"} no receipt. Those gallons aren't tax-paid.",
                 color = MaterialTheme.colorScheme.error,
             )
         }
         if (gap != null) {
             Text(
-                "Odometer span ${plainDecimal(sheet.odometerSpanMiles ?: 0.0, 1)} mi. Trip legs ${plainDecimal(sheet.loggedMilesExact, 1)} mi. Difference ${plainDecimal(gap, 1)} mi.",
+                "Odometer ${plainDecimal(sheet.odometerSpanMiles ?: 0.0, 1)} mi · trip ${plainDecimal(sheet.loggedMilesExact, 1)} mi · off by ${plainDecimal(gap, 1)}.",
                 color = if (abs(gap) > 5.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        SectionLabel("By jurisdiction")
-        Text("Enter the rate per US gallon from this quarter's IFTA rate sheet, including any surcharge.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionLabel("By state")
+        Text("Rate per gallon from this quarter's IFTA sheet, including any surcharge.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         sheet.lines.forEach { line ->
             JurisdictionCard(line, quarter, fuelType, rateMap[line.code], vm)
         }
         if (sheet.lines.isEmpty()) {
-            Text("No miles or fuel for this fuel type in ${quarter.label}.")
+            Text("No miles or fuel for this type in ${quarter.label}.")
         }
         sheet.taxKnown?.let { tax ->
-            val label = if (tax.signum() < 0) "Credit where a rate is entered" else "Tax where a rate is entered"
+            val label = if (tax.signum() < 0) "Credit so far" else "Tax so far"
             Text("$label ${formatDollars(tax.abs())}", style = MaterialTheme.typography.titleLarge)
         }
         if (sheet.jurisdictionsMissingRate > 0) {
-            Text("${sheet.jurisdictionsMissingRate} jurisdiction(s) still need a rate.")
+            Text("${sheet.jurisdictionsMissingRate} ${if (sheet.jurisdictionsMissingRate == 1) "state still needs" else "states still need"} a rate.")
         }
         Button(
             onClick = {
@@ -169,9 +169,9 @@ fun QuarterScreen(vm: LogbookViewModel) {
                 }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        ) { Text("Export CSV zip") }
+        ) { Text("Export CSV") }
         Text(
-            "This is a worksheet. It does not file the return, and IFTA Log is not affiliated with IFTA, Inc.",
+            "A worksheet only. This app doesn't file your return.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

@@ -73,28 +73,28 @@ class FuelModelStore(private val context: Context) {
             val code = connection.responseCode
             if (code == HttpURLConnection.HTTP_NOT_FOUND) {
                 throw ModelStoreException(
-                    "The model file is not published at the download address yet. Choose a .gguf file on this phone, or try again after it is published.",
+                    "The reader isn't available to download yet. Choose a file, or try again later.",
                 )
             }
             if (code == HttpURLConnection.HTTP_UNAUTHORIZED || code == HttpURLConnection.HTTP_FORBIDDEN) {
                 throw ModelStoreException(
-                    "The model download was refused ($code). The address must be a direct file link, with no sign-in.",
+                    "Download was refused ($code). The link has to be a direct file, with no sign-in.",
                 )
             }
             if (code !in 200..299) {
-                throw ModelStoreException("The model download failed ($code).")
+                throw ModelStoreException("Download failed ($code).")
             }
             val protocol = connection.url.protocol.orEmpty()
             if (!protocol.equals("https", ignoreCase = true)) {
-                throw ModelStoreException("The model download left HTTPS. Nothing was saved.")
+                throw ModelStoreException("Download wasn't secure. Nothing was saved.")
             }
             val type = connection.contentType.orEmpty()
             if (type.contains("text/html", ignoreCase = true) || type.contains("json", ignoreCase = true)) {
-                throw ModelStoreException("The download was not the model file.")
+                throw ModelStoreException("That download wasn't the reader file.")
             }
             val total = connection.contentLengthLong.takeIf { it > 0L }
             if (total != null && total < MIN_BYTES) {
-                throw ModelStoreException("The download was too small to be the model file.")
+                throw ModelStoreException("That download was too small to be the reader.")
             }
             withContext(Dispatchers.Main) { onProgress(0L, total) }
             connection.inputStream.use { input ->
@@ -117,7 +117,7 @@ class FuelModelStore(private val context: Context) {
                 }
             }
             if (!commit(partial, dest)) {
-                throw ModelStoreException("The download was not a GGUF model.")
+                throw ModelStoreException("That download wasn't a reader file.")
             }
             committed = true
         } catch (error: Throwable) {
@@ -142,7 +142,7 @@ class FuelModelStore(private val context: Context) {
             }
             if (!commit(partial, dest)) {
                 throw ModelStoreException(
-                    "That file is not a GGUF model. Choose a .gguf file such as $FILE_NAME.",
+                    "That isn't a reader file. Choose a .gguf file.",
                 )
             }
             committed = true
@@ -159,7 +159,7 @@ class FuelModelStore(private val context: Context) {
         }
         if (dest.exists() && !dest.delete()) {
             partial.delete()
-            throw ModelStoreException("Couldn't replace the saved model.")
+            throw ModelStoreException("Couldn't replace the saved reader.")
         }
         if (!partial.renameTo(dest)) {
             partial.copyTo(dest, overwrite = true)

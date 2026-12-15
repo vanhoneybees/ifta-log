@@ -359,15 +359,15 @@ object FuelStopValidator {
     fun validate(stop: FuelStop): String? {
         if (stop.vehicleId.isBlank() || stop.unitNumber.isBlank()) return "Choose a truck."
         if (stop.purchaserName.isBlank()) {
-            return "Add your name in Settings. IFTA wants the purchaser on every fuel record."
+            return "Add your name in Settings first."
         }
         if (parseIsoDate(stop.date) == null) return "Enter the date on the receipt."
         if (normalizeTime(stop.time) == null) return "Enter the time as HH:MM."
         if (Jurisdictions.find(stop.jurisdiction) == null) {
             return "Choose the state or province where you fueled."
         }
-        if (stop.sellerName.isBlank()) return "Enter the seller's name from the receipt."
-        if (stop.sellerCity.isBlank()) return "Enter the seller's city."
+        if (stop.sellerName.isBlank()) return "Enter the seller."
+        if (stop.sellerCity.isBlank()) return "Enter the city."
         if (stop.volumeGallons <= 0.0) return "Enter the fuel amount from the pump."
         if (stop.odometerMiles != null && stop.odometerMiles < 0.0) return "Odometer can't be negative."
         if (stop.totalAmount != null && stop.totalAmount < 0.0) return "The total paid can't be negative."
@@ -390,15 +390,15 @@ object TripValidator {
         if (trip.route.isBlank()) return "Enter the route, such as I-35."
         if (trip.legs.isEmpty()) return "Add the miles for at least one state or province."
         for (leg in trip.legs) {
-            if (Jurisdictions.find(leg.jurisdiction) == null) return "Every leg needs a jurisdiction."
-            if (leg.miles <= 0.0) return "Every leg needs miles greater than zero."
+            if (Jurisdictions.find(leg.jurisdiction) == null) return "Every state needs a name."
+            if (leg.miles <= 0.0) return "Every state needs miles."
         }
         val begin = trip.beginOdometerMiles
         val finish = trip.endOdometerMiles
         if (begin != null && begin < 0.0) return "The starting odometer can't be negative."
         if (finish != null && finish < 0.0) return "The ending odometer can't be negative."
         if (begin != null && finish != null && finish + 0.05 < begin) {
-            return "The ending odometer is lower than the start. If the odometer was replaced, clear one reading and enter the miles by state."
+            return "Ending odometer is lower than the start. Clear one reading if it was replaced."
         }
         return null
     }

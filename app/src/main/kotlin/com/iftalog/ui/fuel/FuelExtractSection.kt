@@ -78,7 +78,7 @@ fun FuelExtractSection(
             try {
                 note = try {
                     assist.importModel(uri)
-                    "Model saved on this phone. Extraction stays offline."
+                    "Reader saved on this phone."
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Throwable) {
@@ -92,9 +92,9 @@ fun FuelExtractSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-        SectionLabel("Read the photos")
+        SectionLabel("Autofill")
         Text(
-            "Reads the pump, odometer, and receipt on this phone. You can change every field before you save.",
+            "Fills this stop from your photos. Check it before you save.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Button(
@@ -123,11 +123,11 @@ fun FuelExtractSection(
             enabled = anyPhoto && !extracting && !downloading,
             modifier = Modifier.fillMaxWidth().height(56.dp),
         ) {
-            Text(if (extracting) "Reading photos…" else "Extract & Autofill")
+            Text(if (extracting) "Reading…" else "Autofill")
         }
         if (!anyPhoto) {
             Text(
-                "Add a pump, odometer, or receipt photo first.",
+                "Add a photo first.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -137,11 +137,11 @@ fun FuelExtractSection(
                 onClick = { showOcr = !showOcr },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
-                Text(if (showOcr) "Hide text from the photos" else "Show text from the photos")
+                Text(if (showOcr) "Hide photo text" else "Show photo text")
             }
             if (showOcr) {
                 Text(
-                    "This is what was read. Type any field the fill missed.",
+                    "Text found in the photos.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
@@ -153,19 +153,19 @@ fun FuelExtractSection(
         }
         if (!modelSupported) {
             Text(
-                "This phone uses the text rules. The on-device model runs on 64-bit ARM phones.",
+                "This phone reads the text in the photos.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (modelReady) {
-            Text("On-device model is saved on this phone. Reading stays offline.")
+            Text("Offline reader is on this phone.")
             TextButton(
                 onClick = { picker.launch(arrayOf("*/*")) },
                 enabled = !extracting && !downloading,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Replace the model file") }
+            ) { Text("Replace file") }
         } else {
             Text(
-                "No on-device model yet, so Extract uses the text rules. Download Qwen2.5 0.5B Instruct (${FuelModelStore.SIZE_LABEL}) once. No account. After that, reading stays on this phone.",
+                "Autofill uses the text in your photos. Download a reader once (${FuelModelStore.SIZE_LABEL}) for a closer fill. No account.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(
@@ -180,7 +180,7 @@ fun FuelExtractSection(
                                     downloadedBytes = read
                                     downloadTotal = total
                                 }
-                                "Model saved on this phone. Extraction stays offline."
+                                "Reader saved on this phone."
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Throwable) {
@@ -195,7 +195,7 @@ fun FuelExtractSection(
                 enabled = !extracting && !downloading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
-                Text(if (downloading && progressLabel.isNotBlank()) progressLabel else "Download on-device model")
+                Text(if (downloading && progressLabel.isNotBlank()) progressLabel else "Download reader")
             }
             if (downloading) {
                 if (totalBytes != null && totalBytes > 0L) {
@@ -211,7 +211,7 @@ fun FuelExtractSection(
                 onClick = { picker.launch(arrayOf("*/*")) },
                 enabled = !extracting && !downloading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Choose a model file on this device") }
+            ) { Text("Choose a file") }
         }
     }
 }

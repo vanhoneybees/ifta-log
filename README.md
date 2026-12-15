@@ -10,9 +10,7 @@ At each fuel stop, take three photos:
 - the odometer
 - the receipt
 
-Then enter the date, seller name and address, jurisdiction, fuel type, volume, amount paid, and odometer. The purchaser name is copied from Settings onto the record.
-
-On the fuel screen, **Extract & Autofill** reads the three photos on the device and fills the form. You can change every value before you save. The text that was read stays on the screen so you can type anything the fill missed.
+On the fuel screen, **Autofill** reads those photos on the device and fills the date, seller, jurisdiction, fuel type, volume, amount paid, and odometer. Check the form and correct anything it missed. The carrier name is copied from Settings onto the record. The text that was read stays on the screen.
 
 Reading is two steps, both on the phone:
 
@@ -21,10 +19,10 @@ Reading is two steps, both on the phone:
 
 The model is not inside the APK. About 400 MB is too large to ship, and llama.cpp needs a file path. The app downloads the file itself from a direct HTTPS address. There is no account and no sign-in. On first use you can:
 
-- tap **Download on-device model** and watch the progress bar, or
-- tap **Choose a model file on this device** and pick a `.gguf` file you already have. The download expects `qwen2.5-0.5b-instruct-q4_k_m.gguf`.
+- tap **Download reader** and watch the progress bar, or
+- tap **Choose a file** and pick a `.gguf` file you already have. The download expects `qwen2.5-0.5b-instruct-q4_k_m.gguf`.
 
-The runtime library is arm64-v8a. On any other device, Extract keeps using the text rules.
+The runtime library is arm64-v8a. On any other device, Extract still reads the words in the photos and fills the fields from them.
 
 The chosen file is cached in the app's private storage. After that, extraction does not use the network. A developer build can also drop the same file at `app/src/main/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf`; the app copies it into the cache on the fuel screen. That asset is not part of this project.
 

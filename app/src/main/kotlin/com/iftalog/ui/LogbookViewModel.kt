@@ -51,7 +51,10 @@ class LogbookViewModel(private val repository: LogbookRepository) : ViewModel() 
     fun saveStop(stop: FuelStop, retiredPhotos: List<String>, onDone: (String?) -> Unit) {
         viewModelScope.launch {
             runCatching { repository.saveStop(stop, retiredPhotos) }
-                .onSuccess { onDone(null) }
+                .onSuccess {
+                    messages.tryEmit("Fuel stop saved.")
+                    onDone(null)
+                }
                 .onFailure { onDone(it.message ?: "Couldn't save the fuel stop.") }
         }
     }
@@ -67,7 +70,10 @@ class LogbookViewModel(private val repository: LogbookRepository) : ViewModel() 
     fun saveTrip(trip: Trip, onDone: (String?) -> Unit) {
         viewModelScope.launch {
             runCatching { repository.saveTrip(trip) }
-                .onSuccess { onDone(null) }
+                .onSuccess {
+                    messages.tryEmit("Trip saved.")
+                    onDone(null)
+                }
                 .onFailure { onDone(it.message ?: "Couldn't save the trip.") }
         }
     }
@@ -83,7 +89,10 @@ class LogbookViewModel(private val repository: LogbookRepository) : ViewModel() 
     fun saveVehicle(vehicle: Vehicle, onDone: (String?) -> Unit) {
         viewModelScope.launch {
             runCatching { repository.saveVehicle(vehicle) }
-                .onSuccess { onDone(null) }
+                .onSuccess {
+                    messages.tryEmit("Truck saved.")
+                    onDone(null)
+                }
                 .onFailure { onDone(it.message ?: "Couldn't save the truck.") }
         }
     }
@@ -98,6 +107,7 @@ class LogbookViewModel(private val repository: LogbookRepository) : ViewModel() 
     fun saveCarrier(carrier: Carrier) {
         viewModelScope.launch {
             runCatching { repository.saveCarrier(carrier) }
+                .onSuccess { messages.tryEmit("Settings saved.") }
                 .onFailure { messages.tryEmit(it.message ?: "Couldn't save settings.") }
         }
     }

@@ -77,6 +77,7 @@ import com.iftalog.ui.components.JurisdictionDialog
 import com.iftalog.ui.components.LoadingBox
 import com.iftalog.ui.components.PhotoThumb
 import com.iftalog.ui.components.SectionLabel
+import com.iftalog.ui.components.rememberDismissKeyboard
 import com.iftalog.ui.components.todayIso
 import com.iftalog.ui.formatDistance
 import com.iftalog.ui.formatEntryNumber
@@ -88,8 +89,8 @@ import java.util.UUID
 
 private enum class PhotoSlot(val kind: String, val label: String, val hint: String) {
     PUMP("pump", "Pump", "Gallons on the display"),
-    ODOMETER("odometer", "Odometer", "The reading"),
-    RECEIPT("receipt", "Receipt", "The whole slip"),
+    ODOMETER("odometer", "Odometer", "Mileage on the dash"),
+    RECEIPT("receipt", "Receipt", "Seller, total, and place"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,14 +117,14 @@ fun FuelListScreen(vm: LogbookViewModel, onOpen: (String) -> Unit, onCreate: () 
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Search seller, city, state, unit") },
+                    label = { Text("Search") },
                 )
             }
             if (shown.isEmpty()) {
                 item {
                     Text(
                         if (stops.isEmpty()) {
-                            "No fuel stops yet. Photograph the pump, the odometer, and the receipt each time you fuel."
+                            "No fuel stops yet. Photo the pump, odometer, and receipt."
                         } else {
                             "Nothing matches that search."
                         },
@@ -177,7 +178,7 @@ private fun FuelRow(stop: FuelStop, vm: LogbookViewModel, onOpen: (String) -> Un
                 fontFamily = FontFamily.Monospace,
             )
             if (!stop.hasReceipt) {
-                Text("No receipt photo — not tax-paid", color = MaterialTheme.colorScheme.error)
+                Text("No receipt — not tax-paid", color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -243,12 +244,12 @@ fun FuelDetailScreen(
         }
         if (!stop.hasReceipt) {
             Text(
-                "No receipt photo. These gallons stay in total fuel and are not counted as tax-paid.",
+                "No receipt. These gallons aren't tax-paid.",
                 color = MaterialTheme.colorScheme.error,
             )
         }
         if (delta != null) {
-            Text("${formatDistance(delta, carrier.distanceUnit)} since the previous reading.")
+            Text("${formatDistance(delta, carrier.distanceUnit)} since the last reading.")
             Button(
                 onClick = {
                     onLogTrip(
@@ -262,7 +263,7 @@ fun FuelDetailScreen(
                     )
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Split those miles by state") }
+            ) { Text("Split miles by state") }
         }
         if (stop.notes.isNotBlank()) Text(stop.notes)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -345,6 +346,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     var viewing by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingSlot by remember { mutableStateOf<PhotoSlot?>(null) }
     var pendingPath by remember { mutableStateOf<String?>(null) }
+    val dismissKeyboard = rememberDismissKeyboard()
 
     fun mark() { touched = true }
     fun pin(key: String) { pinnedFields = pinField(pinnedFields, key) }
@@ -502,6 +504,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     }
 
     fun saveNow() {
+        dismissKeyboard()
         val gallons = parseUserDecimal(gallonsText)
         if (gallons == null) {
             showEmptyFields = true
@@ -562,7 +565,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
             }
             if (carrier.name.isBlank()) {
                 Text(
-                    "Add your name in Settings before you save. IFTA wants the purchaser on the fuel record.",
+                    "Add your name in Settings first.",
                     color = MaterialTheme.colorScheme.error,
                 )
             }
@@ -627,7 +630,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                 }
             }
             if (showGallons || showOdometer || showTotal || showJurisdiction || showSeller || showStreet || showCity || showPostal) {
-                SectionLabel("From the pump and the receipt")
+                SectionLabel("Details")
             }
             if (showGallons) {
                 OutlinedTextField(
@@ -650,10 +653,10 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                 )
             }
             if (showOdometer && prior != null) {
-                Text("Previous reading ${formatDistance(prior, carrier.distanceUnit)}.")
+                Text("Last reading ${formatDistance(prior, carrier.distanceUnit)}.")
             }
             if (delta != null) {
-                Text("${formatDistance(delta, carrier.distanceUnit)} since that reading. Save, then split the miles by state.")
+                Text("${formatDistance(delta, carrier.distanceUnit)} since the last reading. Save, then split the miles by state.")
             }
             if (showTotal) {
                 OutlinedTextField(
@@ -695,7 +698,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                 }
             }
             SectionLabel("Fuel")
-            Text("Don't log DEF. It is not an IFTA fuel.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Skip DEF. It isn't taxed as fuel.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowChips(fuelTypeName) { fuelTypeName = it; mark() }
             if (showNotes) {
                 OutlinedTextField(notes, { notes = it; pin("notes"); mark() }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -732,7 +735,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { photoMenu = null },
             title = { Text(slot.label) },
-            text = { Text("Use the camera, or choose a photo you already took.") },
+            text = { Text("Take a photo or choose one.") },
             confirmButton = {
                 TextButton(onClick = {
                     photoMenu = null
@@ -770,7 +773,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmNoReceipt = false },
             title = { Text("Save without a receipt photo?") },
-            text = { Text("These gallons still count as fuel used. They will not count as tax-paid gallons.") },
+            text = { Text("These gallons count as fuel used, not as tax paid.") },
             confirmButton = { TextButton(onClick = { confirmNoReceipt = false; saveNow() }) { Text("Save anyway") } },
             dismissButton = { TextButton(onClick = { confirmNoReceipt = false }) { Text("Add the receipt") } },
         )
@@ -779,7 +782,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
             title = { Text("Leave without saving?") },
-            text = { Text("Photos you took for this stop and didn't save will be discarded.") },
+            text = { Text("Photos you haven't saved will be deleted.") },
             confirmButton = { TextButton(onClick = { abandon() }) { Text("Leave") } },
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep editing") } },
         )
@@ -790,7 +793,7 @@ fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
             title = { Text("Which number is the odometer?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("More than one reading is on this photo. The larger number is filled in. Tap the odometer.")
+                    Text("More than one number. The larger one is filled in.")
                     odometerChoices.forEach { candidate ->
                         val number = plainDecimal(candidate.printed, 1)
                         val label = if (candidate.kilometers) "$number km" else number
@@ -845,7 +848,7 @@ private fun VehicleChoice(vehicles: List<Vehicle>, onPick: (Vehicle) -> Unit, on
         title = { Text("Truck") },
         text = {
             if (vehicles.isEmpty()) {
-                Text("Add a truck first, from the menu on the home screen.")
+                Text("Add a truck from the menu on Home.")
             } else {
                 Column {
                     vehicles.forEach { vehicle ->

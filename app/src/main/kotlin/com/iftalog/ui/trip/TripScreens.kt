@@ -57,6 +57,7 @@ import com.iftalog.ui.components.FormColumn
 import com.iftalog.ui.components.JurisdictionDialog
 import com.iftalog.ui.components.LoadingBox
 import com.iftalog.ui.components.SectionLabel
+import com.iftalog.ui.components.rememberDismissKeyboard
 import com.iftalog.ui.components.todayIso
 import com.iftalog.ui.formatDistance
 import com.iftalog.ui.formatEntryNumber
@@ -82,7 +83,7 @@ fun TripListScreen(vm: LogbookViewModel, onOpen: (String) -> Unit, onCreate: () 
             if (trips.isEmpty()) {
                 item {
                     Text(
-                        "A trip is the distance record: where you started, where you stopped, the route, and the miles in each state.",
+                        "Where you went, and the miles in each state.",
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                 }
@@ -138,7 +139,7 @@ fun TripDetailScreen(tripId: String, vm: LogbookViewModel, onEdit: () -> Unit, o
         Text(trip.route)
         trip.beginOdometerMiles?.let { Text("Start ${formatDistance(it, carrier.distanceUnit)}", fontFamily = FontFamily.Monospace) }
         trip.endOdometerMiles?.let { Text("End ${formatDistance(it, carrier.distanceUnit)}", fontFamily = FontFamily.Monospace) }
-        SectionLabel("Miles by jurisdiction")
+        SectionLabel("Miles by state")
         trip.legs.forEach { leg ->
             Text(
                 "${leg.jurisdiction}  ${formatDistance(leg.miles, carrier.distanceUnit)}" + if (leg.taxable) "" else "  non-taxable",
@@ -156,7 +157,7 @@ fun TripDetailScreen(tripId: String, vm: LogbookViewModel, onEdit: () -> Unit, o
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete this trip?") },
-            text = { Text("The miles on this trip leave the quarter worksheet.") },
+            text = { Text("These miles come off the quarter.") },
             confirmButton = { TextButton(onClick = { vm.deleteTrip(trip) { onBack() } }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
@@ -190,6 +191,7 @@ fun TripEditScreen(tripId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     var pickingVehicle by remember { mutableStateOf(false) }
     var pickingField by remember { mutableStateOf<String?>(null) }
     var pickingLeg by remember { mutableStateOf<String?>(null) }
+    val dismissKeyboard = rememberDismissKeyboard()
     val existing = tripId?.let { id -> trips?.firstOrNull { it.id == id } }
 
     fun mark() { touched = true }
@@ -266,6 +268,7 @@ fun TripEditScreen(tripId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
     val odometerDelta = if (beginMiles != null && endMiles != null && endMiles >= beginMiles) endMiles - beginMiles else null
 
     fun saveNow() {
+        dismissKeyboard()
         val truck = selected
         if (truck == null) {
             error = "Choose a truck."
@@ -354,7 +357,7 @@ fun TripEditScreen(tripId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
             )
         }
         SectionLabel("Miles by state")
-        Text("Add the states in the order you drove them. Turn off Taxable for miles that are not IFTA miles.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Add each state in order. Turn Taxable off for miles that aren't IFTA miles.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         legs.forEach { leg ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -395,7 +398,7 @@ fun TripEditScreen(tripId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                 mark()
             },
         ) { Text("Add a jurisdiction") }
-        Text("Legs total ${formatDistance(legMiles, carrier.distanceUnit)}.", fontFamily = FontFamily.Monospace)
+        Text("Total ${formatDistance(legMiles, carrier.distanceUnit)}.", fontFamily = FontFamily.Monospace)
         if (odometerDelta != null) {
             val gap = odometerDelta - legMiles
             Text(
@@ -425,7 +428,7 @@ fun TripEditScreen(tripId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                             pickingVehicle = false
                         }, modifier = Modifier.fillMaxWidth()) { Text("Unit ${vehicle.unitNumber}") }
                     }
-                    if (vehicles.none { it.active }) Text("Add a truck from the home menu.")
+                    if (vehicles.none { it.active }) Text("Add a truck from the Home menu.")
                 }
             },
             confirmButton = { TextButton(onClick = { pickingVehicle = false }) { Text("Close") } },
