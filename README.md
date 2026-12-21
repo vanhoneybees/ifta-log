@@ -15,22 +15,24 @@ On the fuel screen, **Autofill** reads those photos on the device and fills the 
 Reading is two steps, both on the phone:
 
 1. ML Kit text recognition, bundled in the app (`com.google.mlkit:text-recognition`). It does not download a model and it does not use a cloud API.
-2. A small on-device model, Qwen2.5-0.5B-Instruct at Q4_K_M (`qwen2.5-0.5b-instruct-q4_k_m.gguf`, about 400 MB, Apache 2.0), run with llama.cpp. The model returns JSON for gallons, price per gallon, total, odometer, state, date, time, seller, and fuel type. If the model is missing, too slow, or the reply is not usable JSON, the same fields are filled from the text with rules.
+2. One on-device model, chosen on the fuel screen, run with llama.cpp. It returns JSON for gallons, price per gallon, total, odometer, state, date, time, seller, and fuel type. If the model is missing, too slow, or the reply is not usable JSON, the same fields are filled from the text with rules.
 
-The model is not inside the APK. About 400 MB is too large to ship, and llama.cpp needs a file path. The app downloads the file itself from a direct HTTPS address. There is no account and no sign-in. On first use you can:
+The models are not inside the APK. llama.cpp needs a file path. The app downloads a file from a direct HTTPS address. There is no account and no sign-in. On the fuel screen, **AI model** opens the list. The filled circle is the model Autofill uses. **Download** saves a model and leaves the current one in use. A circle on a model that is not on the phone yet downloads it and switches to it. One model runs at a time. The list is:
 
-- tap **Download reader** and watch the progress bar, or
-- tap **Choose a file** and pick a `.gguf` file you already have. The download expects `qwen2.5-0.5b-instruct-q4_k_m.gguf`.
+- SmolLM2 360M Instruct, Q4_K_M, about 260 MB, Apache 2.0
+- Qwen2.5 0.5B Instruct, Q4_K_M, about 380 MB, Apache 2.0
+- SmolLM2 135M Instruct, Q4_K_M, about 100 MB, Apache 2.0
+- **Choose**, which copies a `.gguf` you already have, switches to it, and leaves the other files in place
 
 The runtime library is arm64-v8a. On any other device, Extract still reads the words in the photos and fills the fields from them.
 
-The chosen file is cached in the app's private storage. After that, extraction does not use the network. A developer build can also drop the same file at `app/src/main/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf`; the app copies it into the cache on the fuel screen. That asset is not part of this project.
+Each file is cached in the app's private storage under its own name. After that, extraction does not use the network. A phone that already saved the Qwen file keeps it and keeps using it until another row is selected. A developer build can drop a catalog file at `app/src/main/assets/models/` using the same file name the list downloads. The app copies it into the cache on the fuel screen. Those assets are not part of this project.
 
-The download URL is `FuelModelStore.DOWNLOAD_URL`:
+The download links are public Q4_K_M GGUF files. None of them asks for an account:
 
-`https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`
-
-That file is a public Q4_K_M GGUF of Qwen2.5-0.5B-Instruct (Apache 2.0). The link does not ask for an account. The app downloads it only when you tap the button, shows progress, and keeps the file in private storage. After that, extraction does not use the network.
+- `https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf`
+- `https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`
+- `https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf`
 
 A trip is the distance record: origin, destination, route, beginning and ending odometer, and miles in each state or province. Miles can be marked non-taxable. From a saved fuel stop you can start a trip already filled with the miles since the previous reading.
 

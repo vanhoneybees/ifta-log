@@ -14,8 +14,8 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * One llama.cpp model for the process, used from a single background thread.
- * CPU only. The GGUF file is Qwen2.5-0.5B-Instruct, and its chat template comes
- * from the file. The model is closed after a failure so the next attempt loads it again.
+ * CPU only. The GGUF is the one reader selected in the list, and its chat template
+ * comes from the file. The model is closed after a failure so the next attempt loads it again.
  * The native library is not loaded until the first completion, so a missing
  * library falls back to the text rules instead of crashing the app at startup.
  */

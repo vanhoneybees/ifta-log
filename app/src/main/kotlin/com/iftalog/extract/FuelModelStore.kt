@@ -13,54 +13,111 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * On-device weights are not shipped in the APK. The file is Qwen2.5-0.5B-Instruct
- * at Q4_K_M (`qwen2.5-0.5b-instruct-q4_k_m.gguf`, about 400 MB, Apache 2.0).
- * llama.cpp loads that GGUF from a filesystem path.
+ * One row in the AI model list. Several files can be saved. [selected] is the
+ * only reader Autofill will load.
+ */
+data class ReaderOption(
+    val id: String,
+    val name: String,
+    val detail: String,
+    val ready: Boolean,
+    val selected: Boolean,
+    val downloadable: Boolean,
+)
+
+/**
+ * On-device weights are not shipped in the APK. Each catalog reader is one
+ * public Q4_K_M GGUF. llama.cpp loads the selected file from a path.
  *
- * Resolution order:
- * 1. A file already cached in app storage.
- * 2. `assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf`, copied into the cache if a build put it there.
- * 3. One download from [DOWNLOAD_URL], or a `.gguf` file the user picks.
+ * A file stays in app storage after download. The selected id is remembered.
+ * A phone that already has the Qwen file keeps that file and that selection.
+ * A picked GGUF is stored on its own and does not replace the others.
  *
- * [DOWNLOAD_URL] is a public Hugging Face file link. The request sends no token
- * and does not ask for an account. After the file is in the cache, extraction
- * does not use the network.
+ * Downloads send no token and do not ask for an account. After a file is
+ * cached, extraction does not use the network.
  *
  * A phone that already saved the old Gemma weights drops that file. This runtime
  * cannot read it.
  */
 class FuelModelStore(private val context: Context) {
-    fun modelReady(): Boolean = isGgufModel(cachedFile())
+    fun readers(): List<ReaderOption> {
+        adoptSavedQwen()
+        val selected = selectedId()
+        return SPECS.map { spec ->
+            val ready = isGgufModel(fileFor(spec))
+            val detail = if (spec.url == null) {
+                if (ready) "On this phone" else "Pick a .gguf you already have"
+            } else {
+                val place = if (ready) "on this phone" else "not on this phone"
+                "${spec.sizeLabel} · $place"
+            }
+            ReaderOption(
+                id = spec.id,
+                name = spec.name,
+                detail = detail,
+                ready = ready,
+                selected = spec.id == selected && ready,
+                downloadable = spec.url != null,
+            )
+        }
+    }
 
-    fun modelFile(): File? = cachedFile().takeIf(::isGgufModel)
+    fun modelReady(): Boolean = modelFile() != null
+
+    fun modelFile(): File? {
+        adoptSavedQwen()
+        val spec = selectedSpec() ?: return null
+        return fileFor(spec).takeIf(::isGgufModel)
+    }
+
+    fun selectedName(): String? = readers().firstOrNull { it.selected }?.name
 
     /** The bundled llama.cpp runtime is arm64-v8a. Other ABIs keep the text rules. */
     fun deviceSupportsModel(): Boolean =
         Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", ignoreCase = true) }
 
-    suspend fun installBundledModel() = withContext(Dispatchers.IO) {
-        forgetLegacyGemma()
-        val dest = cachedFile()
-        if (isGgufModel(dest)) return@withContext
-        val partial = partialFile()
-        try {
-            context.assets.open(ASSET_PATH).use { input ->
-                dest.parentFile?.mkdirs()
-                partial.outputStream().use { output -> input.copyTo(output) }
-            }
-            commit(partial, dest)
-        } catch (_: IOException) {
-            partial.delete()
-        }
+    /** True when the selected reader changed to a file that is already saved. */
+    fun select(id: String): Boolean {
+        val spec = spec(id) ?: return false
+        if (!isGgufModel(fileFor(spec))) return false
+        val previous = selectedId()
+        prefs().edit().putString(KEY_SELECTED, id).apply()
+        return previous != id
     }
 
-    suspend fun download(onProgress: (Long, Long?) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun installBundledModel() = withContext(Dispatchers.IO) {
         forgetLegacyGemma()
-        val dest = cachedFile()
-        val partial = partialFile()
+        for (spec in SPECS) {
+            val asset = spec.assetPath ?: continue
+            val dest = fileFor(spec)
+            if (isGgufModel(dest)) continue
+            val partial = partialFile(spec)
+            try {
+                context.assets.open(asset).use { input ->
+                    dest.parentFile?.mkdirs()
+                    partial.outputStream().use { output -> input.copyTo(output) }
+                }
+                commit(partial, dest)
+            } catch (_: IOException) {
+                partial.delete()
+            }
+        }
+        adoptSavedQwen()
+    }
+
+    suspend fun download(
+        id: String,
+        selectWhenDone: Boolean,
+        onProgress: (Long, Long?) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        forgetLegacyGemma()
+        val spec = spec(id) ?: throw ModelStoreException("That reader isn't in the list.")
+        val url = spec.url ?: throw ModelStoreException("Choose a file for that one.")
+        val dest = fileFor(spec)
+        val partial = partialFile(spec)
         dest.parentFile?.mkdirs()
         if (partial.exists()) partial.delete()
-        val connection = (URL(DOWNLOAD_URL).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true
             connectTimeout = 20_000
             readTimeout = 60_000
@@ -88,14 +145,7 @@ class FuelModelStore(private val context: Context) {
             if (!protocol.equals("https", ignoreCase = true)) {
                 throw ModelStoreException("Download wasn't secure. Nothing was saved.")
             }
-            val type = connection.contentType.orEmpty()
-            if (type.contains("text/html", ignoreCase = true) || type.contains("json", ignoreCase = true)) {
-                throw ModelStoreException("That download wasn't the reader file.")
-            }
             val total = connection.contentLengthLong.takeIf { it > 0L }
-            if (total != null && total < MIN_BYTES) {
-                throw ModelStoreException("That download was too small to be the reader.")
-            }
             withContext(Dispatchers.Main) { onProgress(0L, total) }
             connection.inputStream.use { input ->
                 partial.outputStream().use { output ->
@@ -120,6 +170,10 @@ class FuelModelStore(private val context: Context) {
                 throw ModelStoreException("That download wasn't a reader file.")
             }
             committed = true
+            val keepCurrent = selectedSpec()?.let { isGgufModel(fileFor(it)) } == true
+            if (selectWhenDone || !keepCurrent) {
+                prefs().edit().putString(KEY_SELECTED, spec.id).apply()
+            }
         } catch (error: Throwable) {
             if (!committed) partial.delete()
             throw error
@@ -130,8 +184,9 @@ class FuelModelStore(private val context: Context) {
 
     suspend fun import(uri: Uri) = withContext(Dispatchers.IO) {
         forgetLegacyGemma()
-        val dest = cachedFile()
-        val partial = partialFile()
+        val spec = spec(ID_FILE) ?: return@withContext
+        val dest = fileFor(spec)
+        val partial = partialFile(spec)
         dest.parentFile?.mkdirs()
         if (partial.exists()) partial.delete()
         var committed = false
@@ -146,6 +201,7 @@ class FuelModelStore(private val context: Context) {
                 )
             }
             committed = true
+            prefs().edit().putString(KEY_SELECTED, spec.id).apply()
         } catch (error: Throwable) {
             if (!committed) partial.delete()
             throw error
@@ -173,25 +229,83 @@ class FuelModelStore(private val context: Context) {
         File(context.filesDir, "models/gemma3-1b-it-int4.litertlm.partial").delete()
     }
 
-    private fun cachedFile(): File = File(context.filesDir, "models/$FILE_NAME")
+    /** A Qwen file from the single-reader build stays selected until the user picks another. */
+    private fun adoptSavedQwen() {
+        if (prefs().contains(KEY_SELECTED)) return
+        val qwen = spec(ID_QWEN) ?: return
+        if (!isGgufModel(fileFor(qwen))) return
+        prefs().edit().putString(KEY_SELECTED, ID_QWEN).apply()
+    }
 
-    private fun partialFile(): File = File(context.filesDir, "models/$FILE_NAME.partial")
+    private fun selectedId(): String? = prefs().getString(KEY_SELECTED, null)
+
+    private fun selectedSpec(): ReaderSpec? {
+        val id = selectedId() ?: return null
+        return spec(id)
+    }
+
+    private fun spec(id: String): ReaderSpec? = SPECS.firstOrNull { it.id == id }
+
+    private fun fileFor(spec: ReaderSpec): File = File(context.filesDir, "models/${spec.fileName}")
+
+    private fun partialFile(spec: ReaderSpec): File =
+        File(context.filesDir, "models/${spec.fileName}.partial")
+
+    private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private data class ReaderSpec(
+        val id: String,
+        val name: String,
+        val sizeLabel: String,
+        val fileName: String,
+        val assetPath: String?,
+        val url: String?,
+    )
 
     companion object {
-        const val FILE_NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
-        const val ASSET_PATH = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+        private const val PREFS = "fuel_reader"
+        private const val KEY_SELECTED = "selected"
+        private const val ID_QWEN = "qwen2.5-0.5b"
+        private const val ID_FILE = "gguf-file"
 
-        /**
-         * Public Qwen2.5-0.5B-Instruct Q4_K_M GGUF. No account. A successful
-         * download is cached under [FILE_NAME] and is not fetched again.
-         */
-        const val DOWNLOAD_URL =
-            "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
-        const val MIN_BYTES = 300L * 1024L * 1024L
-        const val SIZE_LABEL = "about 400 MB"
+        private val SPECS = listOf(
+            ReaderSpec(
+                id = "smollm2-360m",
+                name = "SmolLM2 360M Instruct",
+                sizeLabel = "about 260 MB",
+                fileName = "smollm2-360m-instruct-q4_k_m.gguf",
+                assetPath = "models/smollm2-360m-instruct-q4_k_m.gguf",
+                url = "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+            ),
+            ReaderSpec(
+                id = ID_QWEN,
+                name = "Qwen2.5 0.5B Instruct",
+                sizeLabel = "about 380 MB",
+                fileName = "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+                assetPath = "models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+                url = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+            ),
+            ReaderSpec(
+                id = "smollm2-135m",
+                name = "SmolLM2 135M Instruct",
+                sizeLabel = "about 100 MB",
+                fileName = "smollm2-135m-instruct-q4_k_m.gguf",
+                assetPath = "models/smollm2-135m-instruct-q4_k_m.gguf",
+                url = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+            ),
+            ReaderSpec(
+                id = ID_FILE,
+                name = "A GGUF file",
+                sizeLabel = "",
+                fileName = "chosen.gguf",
+                assetPath = null,
+                url = null,
+            ),
+        )
 
+        /** A GGUF file llama.cpp can open. Size is not part of the check. */
         fun isGgufModel(file: File): Boolean {
-            if (!file.isFile || file.length() < MIN_BYTES) return false
+            if (!file.isFile) return false
             val header = ByteArray(8)
             return try {
                 file.inputStream().use { input ->

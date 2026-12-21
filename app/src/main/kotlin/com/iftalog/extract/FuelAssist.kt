@@ -35,11 +35,26 @@ class FuelAssist(app: Application) {
 
     fun modelSupported(): Boolean = store.deviceSupportsModel()
 
+    fun readers(): List<ReaderOption> = store.readers()
+
     suspend fun installBundledModel() = store.installBundledModel()
 
-    suspend fun downloadModel(onProgress: (Long, Long?) -> Unit) {
-        store.download(onProgress)
-        model.unload()
+    /** Switches the one reader Autofill loads. Other saved files stay on disk. */
+    suspend fun selectReader(id: String) {
+        val previous = store.modelFile()?.absolutePath
+        if (!store.select(id)) return
+        if (store.modelFile()?.absolutePath != previous) model.unload()
+    }
+
+    suspend fun downloadModel(
+        id: String,
+        selectWhenDone: Boolean,
+        onProgress: (Long, Long?) -> Unit,
+    ) {
+        val previous = store.modelFile()?.absolutePath
+        val replacing = store.readers().any { it.id == id && it.selected }
+        store.download(id, selectWhenDone, onProgress)
+        if (replacing || store.modelFile()?.absolutePath != previous) model.unload()
     }
 
     suspend fun importModel(uri: Uri) {
@@ -73,6 +88,7 @@ class FuelAssist(app: Application) {
             }
         }
         val modelPath = store.modelFile()?.absolutePath
+        val modelName = store.selectedName()
         if (modelPath == null) {
             return draft(rules, ocrText, odometerRead.text) {
                 note(rules, modelMissing = true, problem = null)
@@ -101,12 +117,13 @@ class FuelAssist(app: Application) {
             }
         }
         val merged = parsed.fillGapsFrom(rules)
+        val name = modelName ?: "the reader"
         return draft(merged, ocrText, odometerRead.text) { resolved ->
             val mixed = resolved != parsed
             if (mixed) {
-                "Filled. A few gaps came from the photo text.${priceSentence(resolved)} Check it before you save."
+                "Filled with $name. A few gaps came from the photo text.${priceSentence(resolved)} Check it before you save."
             } else {
-                "Filled.${priceSentence(resolved)} Check it before you save."
+                "Filled with $name.${priceSentence(resolved)} Check it before you save."
             }
         }
     }
