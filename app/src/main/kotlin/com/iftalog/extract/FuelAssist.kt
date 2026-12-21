@@ -81,16 +81,17 @@ class FuelAssist(app: Application) {
             val why = problems.joinToString(" ").ifBlank { "Couldn't read these photos." }
             return AutofillDraft(ExtractedFuel(), ocrText, "$why Enter this stop yourself.")
         }
-        val rules = extractFuelByRules(pumpRead.text, odometerRead.text, receiptRead.text)
+        val odometerText = odometerRead.parseText
+        val rules = extractFuelByRules(pumpRead.text, odometerText, receiptRead.text)
         if (!store.deviceSupportsModel()) {
-            return draft(rules, ocrText, odometerRead.text) {
+            return draft(rules, ocrText, odometerText) {
                 note(rules, modelMissing = false, problem = "This phone can't use the offline reader.")
             }
         }
         val modelPath = store.modelFile()?.absolutePath
         val modelName = store.selectedName()
         if (modelPath == null) {
-            return draft(rules, ocrText, odometerRead.text) {
+            return draft(rules, ocrText, odometerText) {
                 note(rules, modelMissing = true, problem = null)
             }
         }
@@ -98,7 +99,7 @@ class FuelAssist(app: Application) {
         val parsed = try {
             val reply = model.complete(
                 modelPath,
-                fuelExtractionPrompt(pumpRead.text, odometerRead.text, receiptRead.text),
+                fuelExtractionPrompt(pumpRead.text, odometerText, receiptRead.text),
             )
             parseFuelModelJson(reply)
         } catch (cancelled: CancellationException) {
@@ -108,7 +109,7 @@ class FuelAssist(app: Application) {
             null
         }
         if (parsed == null || !parsed.hasAnyField()) {
-            return draft(rules, ocrText, odometerRead.text) {
+            return draft(rules, ocrText, odometerText) {
                 note(
                     rules,
                     modelMissing = false,
@@ -118,7 +119,7 @@ class FuelAssist(app: Application) {
         }
         val merged = parsed.fillGapsFrom(rules)
         val name = modelName ?: "the reader"
-        return draft(merged, ocrText, odometerRead.text) { resolved ->
+        return draft(merged, ocrText, odometerText) { resolved ->
             val mixed = resolved != parsed
             if (mixed) {
                 "Filled with $name. A few gaps came from the photo text.${priceSentence(resolved)} Check it before you save."
@@ -155,7 +156,12 @@ class FuelAssist(app: Application) {
             return PhotoRead("", "$label photo is missing.")
         }
         return try {
-            PhotoRead(ocr.read(file).trim(), null)
+            if (label == "Odometer") {
+                val read = ocr.readOdometer(file)
+                PhotoRead(read.displayText, null, read.parseText)
+            } else {
+                PhotoRead(ocr.read(file).trim(), null)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
@@ -182,5 +188,9 @@ class FuelAssist(app: Application) {
         return " Price ${plainDecimal(price, 3)} per gallon."
     }
 
-    private data class PhotoRead(val text: String, val problem: String?)
+    private data class PhotoRead(
+        val text: String,
+        val problem: String?,
+        val parseText: String = text,
+    )
 }

@@ -61,6 +61,8 @@ fun HomeScreen(
     onLogTrip: () -> Unit,
     onOpenStop: (String) -> Unit,
     onOpenQuarter: () -> Unit,
+    onOpenTrucks: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val stops = vm.stops.collectAsStateWithLifecycle().value
     val trips = vm.trips.collectAsStateWithLifecycle().value
@@ -90,6 +92,31 @@ fun HomeScreen(
     )
 
     FormColumn {
+        if (vehicles.none { it.active }) {
+            Text(
+                "Add a truck before you log.",
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onOpenTrucks),
+            )
+        }
+        if (carrier.name.isBlank()) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpenSettings),
+            ) {
+                Text(
+                    "Add your name in Settings. It goes on each fuel stop.",
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
+        Button(onClick = onLogFuel, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text("Log a fuel stop")
+        }
+        OutlinedButton(onClick = onLogTrip, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text("Log a trip")
+        }
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -195,23 +222,6 @@ fun HomeScreen(
                     Text("Review this quarter.")
                 }
             }
-        }
-        if (carrier.name.isBlank()) {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(
-                    "Add your name in Settings. It goes on each fuel stop.",
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
-        if (vehicles.none { it.active }) {
-            Text("Add a truck in the menu first.")
-        }
-        Button(onClick = onLogFuel, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-            Text("Log a fuel stop")
-        }
-        OutlinedButton(onClick = onLogTrip, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text("Log a trip")
         }
         SectionLabel("Recent fuel")
         if (stops.isEmpty()) {

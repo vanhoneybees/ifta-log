@@ -14,7 +14,7 @@ On the fuel screen, **Autofill** reads those photos on the device and fills the 
 
 Reading is two steps, both on the phone:
 
-1. ML Kit text recognition, bundled in the app (`com.google.mlkit:text-recognition`). It does not download a model and it does not use a cloud API.
+1. ML Kit text recognition, bundled in the app (`com.google.mlkit:text-recognition`). It does not download a model and it does not use a cloud API. The odometer photo is also checked for one to three rows of seven-segment digits. When those rows are clear, their numbers replace the ML Kit digits. A row labeled hours is shown and is not used as the mileage. A modern cluster stays on the ML Kit text.
 2. One on-device model, chosen on the fuel screen, run with llama.cpp. It returns JSON for gallons, price per gallon, total, odometer, state, date, time, seller, and fuel type. If the model is missing, too slow, or the reply is not usable JSON, the same fields are filled from the text with rules.
 
 The models are not inside the APK. llama.cpp needs a file path. The app downloads a file from a direct HTTPS address. There is no account and no sign-in. On the fuel screen, **AI model** opens the list. The filled circle is the model Autofill uses. **Download** saves a model and leaves the current one in use. A circle on a model that is not on the phone yet downloads it and switches to it. One model runs at a time. The list is:

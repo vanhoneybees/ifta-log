@@ -1,15 +1,15 @@
 package com.iftalog.ui
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Summarize
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,11 +23,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import com.iftalog.core.Vehicle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -44,6 +46,22 @@ import com.iftalog.ui.settings.SettingsScreen
 import com.iftalog.ui.trip.TripDetailScreen
 import com.iftalog.ui.trip.TripEditScreen
 import com.iftalog.ui.trip.TripListScreen
+
+@Composable
+private fun TruckChip(vehicles: List<Vehicle>?, onClick: () -> Unit) {
+    val active = vehicles?.filter { it.active }.orEmpty()
+    val label = when {
+        vehicles == null -> "Trucks"
+        active.isEmpty() -> "Add truck"
+        active.size == 1 -> "Unit ${active.first().unitNumber}"
+        else -> "${active.size} trucks"
+    }
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.padding(end = 4.dp).widthIn(max = 148.dp),
+    )
+}
 
 private data class Tab(val route: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
@@ -62,7 +80,7 @@ fun IftaAppRoot(vm: LogbookViewModel) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route.orEmpty()
     val showBar = route in tabs.map { it.route }
-    var menu by remember { mutableStateOf(false) }
+    val vehicles by vm.vehicles.collectAsStateWithLifecycle()
     LaunchedEffect(vm) {
         vm.userMessages.collect { snackbars.showSnackbar(it) }
     }
@@ -91,19 +109,10 @@ fun IftaAppRoot(vm: LogbookViewModel) {
                         }
                     },
                     actions = {
-                        if (route == "home") {
-                            IconButton(onClick = { menu = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "More")
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Trucks") },
-                                    onClick = { menu = false; nav.navigate("garage") },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Settings") },
-                                    onClick = { menu = false; nav.navigate("settings") },
-                                )
+                        if (showBar) {
+                            TruckChip(vehicles) { nav.navigate("garage") { launchSingleTop = true } }
+                            IconButton(onClick = { nav.navigate("settings") { launchSingleTop = true } }) {
+                                Icon(Icons.Filled.Settings, contentDescription = "Settings")
                             }
                         }
                     },
@@ -139,6 +148,8 @@ fun IftaAppRoot(vm: LogbookViewModel) {
                     onLogTrip = { nav.navigate("trip/new") },
                     onOpenStop = { nav.navigate("fuel/$it") },
                     onOpenQuarter = { nav.navigate("quarter") },
+                    onOpenTrucks = { nav.navigate("garage") { launchSingleTop = true } },
+                    onOpenSettings = { nav.navigate("settings") { launchSingleTop = true } },
                 )
             }
             composable("fuel") {
@@ -186,7 +197,9 @@ fun IftaAppRoot(vm: LogbookViewModel) {
             }
             composable("quarter") { QuarterScreen(vm) }
             composable("garage") { GarageScreen(vm) }
-            composable("settings") { SettingsScreen(vm) }
+            composable("settings") {
+                SettingsScreen(vm, onOpenTrucks = { nav.navigate("garage") { launchSingleTop = true } })
+            }
         }
     }
 }

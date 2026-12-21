@@ -37,7 +37,7 @@ import com.iftalog.ui.shareUri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: LogbookViewModel) {
+fun SettingsScreen(vm: LogbookViewModel, onOpenTrucks: () -> Unit) {
     val carrier = vm.carrier.collectAsStateWithLifecycle().value
     var name by remember { mutableStateOf<String?>(null) }
     var license by remember { mutableStateOf<String?>(null) }
@@ -65,6 +65,9 @@ fun SettingsScreen(vm: LogbookViewModel) {
 
     FormColumn {
         Text("Saved on this phone. Nothing is uploaded.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = onOpenTrucks, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text("Trucks")
+        }
         OutlinedTextField(
             value = shownName,
             onValueChange = { name = it },

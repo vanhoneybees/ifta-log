@@ -74,6 +74,7 @@ import com.iftalog.ui.components.DateField
 import com.iftalog.ui.components.FormColumn
 import com.iftalog.ui.components.FullPhoto
 import com.iftalog.ui.components.JurisdictionDialog
+import com.iftalog.ui.components.KeepScreenOn
 import com.iftalog.ui.components.LoadingBox
 import com.iftalog.ui.components.PhotoThumb
 import com.iftalog.ui.components.SectionLabel
@@ -308,6 +309,7 @@ private fun RowScope.PhotoBlock(label: String, path: String?, vm: LogbookViewMod
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FuelEditScreen(stopId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
+    KeepScreenOn()
     val stops = vm.stops.collectAsStateWithLifecycle().value
     val trips = vm.trips.collectAsStateWithLifecycle().value
     val vehicles = vm.vehicles.collectAsStateWithLifecycle().value
@@ -848,7 +850,7 @@ private fun VehicleChoice(vehicles: List<Vehicle>, onPick: (Vehicle) -> Unit, on
         title = { Text("Truck") },
         text = {
             if (vehicles.isEmpty()) {
-                Text("Add a truck from the menu on Home.")
+                Text("Add a truck from the Add truck button on Home.")
             } else {
                 Column {
                     vehicles.forEach { vehicle ->

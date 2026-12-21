@@ -55,6 +55,7 @@ import com.iftalog.ui.LogbookViewModel
 import com.iftalog.ui.components.DateField
 import com.iftalog.ui.components.FormColumn
 import com.iftalog.ui.components.JurisdictionDialog
+import com.iftalog.ui.components.KeepScreenOn
 import com.iftalog.ui.components.LoadingBox
 import com.iftalog.ui.components.SectionLabel
 import com.iftalog.ui.components.rememberDismissKeyboard
@@ -166,6 +167,7 @@ fun TripDetailScreen(tripId: String, vm: LogbookViewModel, onEdit: () -> Unit, o
 
 @Composable
 fun TripEditScreen(tripId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
+    KeepScreenOn()
     val trips = vm.trips.collectAsStateWithLifecycle().value
     val vehicles = vm.vehicles.collectAsStateWithLifecycle().value
     val carrier = vm.carrier.collectAsStateWithLifecycle().value
@@ -428,7 +430,7 @@ fun TripEditScreen(tripId: String?, vm: LogbookViewModel, onBack: () -> Unit) {
                             pickingVehicle = false
                         }, modifier = Modifier.fillMaxWidth()) { Text("Unit ${vehicle.unitNumber}") }
                     }
-                    if (vehicles.none { it.active }) Text("Add a truck from the Home menu.")
+                    if (vehicles.none { it.active }) Text("Add a truck from the Add truck button on Home.")
                 }
             },
             confirmButton = { TextButton(onClick = { pickingVehicle = false }) { Text("Close") } },
